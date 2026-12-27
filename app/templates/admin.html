@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Panel Admin — 00.00 Hz{% endblock %}
+
+{% block content %}
+<section class="admin-header reveal-item">
+    <div>
+        <p class="mono-text intro-kicker">MODERASI PESAN · 00.00 Hz</p>
+        <h1 class="page-title">Panel Admin</h1>
+    </div>
+
+    <form method="post" action="{{ url_for('admin.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-ghost">Keluar</button>
+    </form>
+</section>
+
+<section class="admin-stats-strip mono-text reveal-item" aria-label="Ringkasan pesan">
+    <div class="stat-inline"><strong>{{ stats.total }}</strong> Total</div>
+    <div class="stat-inline"><strong>{{ stats.visible }}</strong> Tayang</div>
+    <div class="stat-inline"><strong>{{ stats.hidden }}</strong> Tersembunyi</div>
+    <div class="stat-inline"><strong>{{ stats.locked }}</strong> Terjadwal</div>
+</section>
+
+<section class="admin-list" aria-label="Daftar seluruh pesan">
+    {% if messages %}
+        {% for msg in messages %}
+            <article class="admin-row reveal-item {% if msg.is_hidden %}is-hidden-row{% endif %}">
+                <div class="admin-row-main">
+                    <div class="admin-row-meta mono-text">
+                        <span>#{{ msg.id }}</span>
+                        <span>·</span>
+                        <span>{{ msg.category_label }}</span>
+                        <span>·</span>
+                        <span>{{ msg.created_at_display }}</span>
+                        {% if msg.is_hidden %}
+                            <span class="status-pill status-hidden">DISEMBUNYIKAN</span>
+                        {% else %}
+                            <span class="status-pill status-visible">TAYANG</span>
+                        {% endif %}
+                        {% if msg.is_locked %}
+                            <span class="status-pill status-locked">TERJADWAL {{ msg.unlock_at_display }}</span>
+                        {% endif %}
+                    </div>
+
+                    <h2 class="admin-recipient">Untuk: {{ msg.recipient_name }}</h2>
+                    <p class="admin-content">{{ msg.content }}</p>
+                    <p class="admin-song">Lagu: <strong>{{ msg.song_title }}</strong> — {{ msg.song_artist }}</p>
+                </div>
+
+                <div class="admin-row-actions">
+                    <form method="post" action="{{ url_for('admin.toggle_hide', message_id=msg.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-ghost btn-sm">
+                            {% if msg.is_hidden %}Tampilkan{% else %}Sembunyikan{% endif %}
+                        </button>
+                    </form>
+
+                    <form method="post"
+                          action="{{ url_for('admin.remove_message', message_id=msg.id) }}"
+                          onsubmit="return confirm('Hapus pesan #{{ msg.id }} secara permanen?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-danger btn-sm">Hapus</button>
+                    </form>
+                </div>
+            </article>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <h2>Belum ada pesan di database</h2>
+            <p>Pesan yang dikirim pengguna akan muncul di sini untuk dimoderasi.</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
