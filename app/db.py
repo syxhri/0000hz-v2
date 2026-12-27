@@ -15,6 +15,7 @@ from app.security import (
     is_allowed_audio_preview_url,
     now_utc_naive,
     sanitize_http_url,
+    to_utc_iso,
     to_wita_iso,
 )
 
@@ -333,10 +334,11 @@ def serialize_message_for_public(row: dict) -> dict:
         "is_locked": is_locked,
         "is_capsule": unlock_at is not None,
         "created_at_display": format_wita_display(row.get("created_at")),
+        "created_at_iso": to_utc_iso(row.get("created_at")),
     }
 
     if is_locked:
-        base["unlock_at_iso"] = to_wita_iso(unlock_at)
+        base["unlock_at_iso"] = to_utc_iso(unlock_at)
         base["unlock_at_display"] = format_wita_display(unlock_at)
         return base
 
@@ -356,6 +358,7 @@ def serialize_message_for_public(row: dict) -> dict:
         "apple_music_url": links["apple_music_url"],
         "spotify_url": links["spotify_url"],
         "yt_music_url": links["yt_music_url"],
+        "unlock_at_iso": to_utc_iso(unlock_at) if unlock_at else "",
         "unlock_at_display": format_wita_display(unlock_at) if unlock_at else "",
     })
     return base
@@ -569,7 +572,9 @@ def list_all_messages_for_admin() -> list[dict]:
             "is_locked": is_locked,
             "is_capsule": unlock_at is not None,
             "unlock_at_display": format_wita_display(unlock_at) if unlock_at else "",
+            "unlock_at_iso": to_utc_iso(unlock_at) if unlock_at else "",
             "created_at_display": format_wita_display(row.get("created_at")),
+            "created_at_iso": to_utc_iso(row.get("created_at")),
         })
     return items
 

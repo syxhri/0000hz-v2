@@ -231,11 +231,95 @@
     }
 
     // =========================================================================
-    // 3. Toggle Jadwal Buka (WITA)
+    // 3. Toggle Jadwal Buka (Otomatis sesuai timezone pengunjung)
     // =========================================================================
     const capsuleCheckbox = document.getElementById("enable_capsule");
     const capsuleFields = document.getElementById("capsule-time-fields");
     const unlockAtInput = document.getElementById("unlock_at");
+    const tzOffsetInput = document.getElementById("tz_offset_minutes");
+    const sendLocalClock = document.getElementById("send-local-clock");
+
+    function getLocalTzInfo() {
+        const now = new Date();
+        const offsetMin = now.getTimezoneOffset(); // WIB=-420, WITA=-480, WIT=-540
+        const utcHours = -offsetMin / 60;
+        const sign = utcHours >= 0 ? "+" : "-";
+        const absHours = Math.abs(utcHours);
+        const hPart = Math.floor(absHours);
+        const mPart = Math.round((absHours - hPart) * 60);
+        const utcLabel =
+            "UTC" + sign + hPart + (mPart ? ":" + String(mPart).padStart(2, "0") : "");
+
+        let shortName = utcLabel;
+        if (offsetMin === -420) shortName = "WIB";
+        else if (offsetMin === -480) shortName = "WITA";
+        else if (offsetMin === -540) shortName = "WIT";
+        else {
+            try {
+                const parts = new Intl.DateTimeFormat("id-ID", {
+                    timeZoneName: "short",
+                }).formatToParts(now);
+                const tzPart = parts.find(function (p) {
+                    return p.type === "timeZoneName";
+                });
+                if (tzPart && tzPart.value) shortName = tzPart.value;
+            } catch (_) {}
+        }
+
+        return { offsetMin: offsetMin, shortName: shortName, utcLabel: utcLabel };
+    }
+
+    function toDatetimeLocalValue(dateObj) {
+        const pad = function (n) {
+            return String(n).padStart(2, "0");
+        };
+        return (
+            dateObj.getFullYear() +
+            "-" +
+            pad(dateObj.getMonth() + 1) +
+            "-" +
+            pad(dateObj.getDate()) +
+            "T" +
+            pad(dateObj.getHours()) +
+            ":" +
+            pad(dateObj.getMinutes())
+        );
+    }
+
+    function syncVisitorTimezoneOnSend() {
+        const tz = getLocalTzInfo();
+        if (tzOffsetInput) {
+            tzOffsetInput.value = String(tz.offsetMin);
+        }
+        document.querySelectorAll(".js-tz-short").forEach(function (el) {
+            el.textContent = tz.shortName;
+        });
+        document.querySelectorAll(".js-tz-label").forEach(function (el) {
+            el.textContent =
+                tz.shortName === tz.utcLabel
+                    ? tz.utcLabel
+                    : tz.shortName + " / " + tz.utcLabel;
+        });
+        if (unlockAtInput) {
+            const minDate = new Date(Date.now() + 2 * 60 * 1000);
+            unlockAtInput.min = toDatetimeLocalValue(minDate);
+        }
+        if (sendLocalClock) {
+            try {
+                const formatted = new Intl.DateTimeFormat("id-ID", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: false,
+                }).format(new Date());
+                sendLocalClock.textContent = formatted.replace(/\./g, ":") + " " + tz.shortName;
+            } catch (_) {}
+        }
+    }
+
+    syncVisitorTimezoneOnSend();
+    if (sendLocalClock) {
+        window.setInterval(syncVisitorTimezoneOnSend, 30000);
+    }
 
     function syncCapsuleFields() {
         if (!capsuleCheckbox || !capsuleFields) return;

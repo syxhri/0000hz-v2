@@ -42,7 +42,9 @@
                 </svg>
                 <span class="locked-heading">Pesan Terjadwal</span>
             </div>
-            <p class="locked-date mono-text">DIBUKA {{ msg.unlock_at_display }}</p>
+            <p class="locked-date mono-text"
+               data-local-time="{{ msg.unlock_at_iso }}"
+               data-time-prefix="DIBUKA ">DIBUKA {{ msg.unlock_at_display }}</p>
 
             <div class="countdown-row mono-text" data-countdown="{{ msg.unlock_at_iso }}" aria-live="off">
                 <div class="cd-unit"><span class="cd-val" data-cd="days">--</span><span class="cd-lbl">Hari</span></div>
@@ -108,7 +110,7 @@
     {% endif %}
 
     <div class="cassette-foot mono-text">
-        <span>{{ msg.created_at_display }}</span>
+        <span data-local-time="{{ msg.created_at_iso }}">{{ msg.created_at_display }}</span>
         <span class="card-detail-cue">Detail <span class="cue-arrow" aria-hidden="true">→</span></span>
     </div>
 

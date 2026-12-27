@@ -148,22 +148,24 @@
             <span class="toggle-switch" aria-hidden="true"></span>
             <span class="toggle-copy">
                 <strong>Jadwalkan waktu buka pesan</strong>
-                <span>Isi pesan dan lagunya disembunyikan sampai tanggal dan jam (WITA) yang ditentukan.</span>
+                <span>Isi pesan dan lagunya disembunyikan sampai tanggal dan jam yang ditentukan (<span class="js-tz-short">zona waktumu</span>).</span>
             </span>
         </label>
+
+        <input type="hidden" name="tz_offset_minutes" id="tz_offset_minutes" value="{{ form_data.get('tz_offset_minutes', '') }}">
 
         <div id="capsule-time-fields"
              class="capsule-time-fields collapsible-panel {% if form_data.get('enable_capsule') %}is-open{% endif %}">
             <div class="collapsible-inner">
                 <div class="field-group">
-                    <label for="unlock_at">Waktu Buka (Zona WITA / UTC+8)</label>
+                    <label for="unlock_at">Waktu Buka (<span class="js-tz-label">WITA / UTC+8</span>)</label>
                     <input type="datetime-local"
                            id="unlock_at"
                            name="unlock_at"
                            min="{{ min_wita }}"
                            value="{{ form_data.get('unlock_at', '') }}">
                     <p class="field-hint">
-                        Waktu server WITA saat ini: <strong class="mono-text">{{ current_wita_time }}</strong>.
+                        Waktu lokalmu saat ini: <strong class="mono-text" id="send-local-clock">{{ current_wita_time }}</strong>.
                     </p>
                 </div>
             </div>

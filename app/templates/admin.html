@@ -32,14 +32,16 @@
                         <span>·</span>
                         <span>{{ msg.category_label }}</span>
                         <span>·</span>
-                        <span>{{ msg.created_at_display }}</span>
+                        <span data-local-time="{{ msg.created_at_iso }}">{{ msg.created_at_display }}</span>
                         {% if msg.is_hidden %}
                             <span class="status-pill status-hidden">DISEMBUNYIKAN</span>
                         {% else %}
                             <span class="status-pill status-visible">TAYANG</span>
                         {% endif %}
                         {% if msg.is_locked %}
-                            <span class="status-pill status-locked">TERJADWAL {{ msg.unlock_at_display }}</span>
+                            <span class="status-pill status-locked"
+                                  data-local-time="{{ msg.unlock_at_iso }}"
+                                  data-time-prefix="TERJADWAL ">TERJADWAL {{ msg.unlock_at_display }}</span>
                         {% endif %}
                     </div>
 

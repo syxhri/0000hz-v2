@@ -25,6 +25,7 @@
     --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-serif: "Lora", Georgia, "Times New Roman", serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-typewriter: "Courier Prime", "JetBrains Mono", ui-monospace, monospace;
 
     --container-max: 1000px;
 }
@@ -532,10 +533,11 @@ body[data-audio-state="paused"] .eq-bars span {
 }
 
 .hero-tagline {
-    font-family: var(--font-serif);
-    font-style: italic;
+    font-family: var(--font-typewriter);
+    font-style: normal;
     font-weight: 400;
-    font-size: clamp(1.15rem, 3.6vw, 1.55rem);
+    font-size: clamp(1.05rem, 3.1vw, 1.35rem);
+    letter-spacing: 0.04em;
     color: var(--silver);
 }
 
@@ -1771,6 +1773,11 @@ body[data-audio-state="playing"] #wave-audio-state {
 
 .footer-brand strong {
     color: var(--white);
+}
+
+.footer-tagline {
+    font-family: var(--font-typewriter);
+    letter-spacing: 0.03em;
 }
 
 .footer-meta {

@@ -1,6 +1,6 @@
 """Utilitas keamanan, autentikasi admin, sanitasi URL, dan zona waktu WITA."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 import hmac
 import secrets
@@ -66,6 +66,39 @@ def to_wita_iso(dt_utc_naive: datetime | None) -> str:
     if dt_utc_naive is None:
         return ""
     return utc_naive_to_wita(dt_utc_naive).isoformat()
+
+
+def to_utc_iso(dt_utc_naive: datetime | None) -> str:
+    """Mengembalikan string ISO 8601 UTC (berakhiran Z) agar akurat di semua timezone browser."""
+    if dt_utc_naive is None:
+        return ""
+    return dt_utc_naive.replace(tzinfo=UTC).isoformat().replace("+00:00", "Z")
+
+
+def parse_datetime_local_with_offset(raw_value: str, raw_offset_minutes: str | None = None) -> datetime:
+    """Mengubah nilai input datetime-local menggunakan offset timezone browser ke UTC naive.
+
+    `raw_offset_minutes` mengikuti konvensi JavaScript `Date.prototype.getTimezoneOffset()`
+    (mis. WIB UTC+7 -> -420, WITA UTC+8 -> -480, WIT UTC+9 -> -540).
+    Jika tidak tersedia atau tidak valid, fallback ke zona WITA.
+    """
+    cleaned = (raw_value or "").strip()
+    dt_local = datetime.fromisoformat(cleaned)
+    if dt_local.tzinfo is not None:
+        return dt_local.astimezone(UTC).replace(tzinfo=None)
+
+    tz_info = WITA
+    offset_str = (raw_offset_minutes or "").strip()
+    if offset_str:
+        try:
+            offset_min = int(offset_str)
+            # Rentang offset timezone dunia valid: -14 jam (-840) sampai +12 jam (+720)
+            if -840 <= offset_min <= 720:
+                tz_info = timezone(timedelta(minutes=-offset_min))
+        except ValueError:
+            pass
+
+    return dt_local.replace(tzinfo=tz_info).astimezone(UTC).replace(tzinfo=None)
 
 
 def sanitize_http_url(raw_url: str | None) -> str:

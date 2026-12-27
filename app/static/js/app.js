@@ -400,14 +400,19 @@
             detailRecipientName.textContent = msg.recipient_name || "";
         }
         if (detailCreatedAt) {
-            detailCreatedAt.textContent = msg.created_at_display || "";
+            detailCreatedAt.textContent = msg.created_at_iso
+                ? formatLocalDisplay(msg.created_at_iso)
+                : (msg.created_at_display || "");
         }
 
         if (msg.is_locked) {
             detailUnlockedWrap.classList.add("is-hidden");
             detailLockedWrap.classList.remove("is-hidden");
             if (detailLockedDate) {
-                detailLockedDate.textContent = "DIBUKA " + (msg.unlock_at_display || "");
+                const unlockText = msg.unlock_at_iso
+                    ? formatLocalDisplay(msg.unlock_at_iso)
+                    : (msg.unlock_at_display || "");
+                detailLockedDate.textContent = "DIBUKA " + unlockText;
             }
             if (detailCountdownRow && msg.unlock_at_iso) {
                 detailCountdownRow.setAttribute("data-countdown", msg.unlock_at_iso);
@@ -1120,25 +1125,89 @@
     }
 
     // =========================================================================
-    // 6. Jam WITA Live di Hero
+    // 6. Zona Waktu Otomatis sesuai Perangkat Pengunjung + Jam Live di Hero
     // =========================================================================
+    const BULAN_ID_SHORT = [
+        "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+        "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+    ];
+
+    function getVisitorTimezoneInfo() {
+        const now = new Date();
+        const offsetMin = now.getTimezoneOffset(); // WIB=-420, WITA=-480, WIT=-540
+        const utcHours = -offsetMin / 60;
+        const sign = utcHours >= 0 ? "+" : "-";
+        const absHours = Math.abs(utcHours);
+        const hPart = Math.floor(absHours);
+        const mPart = Math.round((absHours - hPart) * 60);
+        const utcLabel =
+            "UTC" + sign + hPart + (mPart ? ":" + String(mPart).padStart(2, "0") : "");
+
+        let shortName = utcLabel;
+        if (offsetMin === -420) shortName = "WIB";
+        else if (offsetMin === -480) shortName = "WITA";
+        else if (offsetMin === -540) shortName = "WIT";
+        else {
+            try {
+                const parts = new Intl.DateTimeFormat("id-ID", {
+                    timeZoneName: "short",
+                }).formatToParts(now);
+                const tzPart = parts.find(function (p) {
+                    return p.type === "timeZoneName";
+                });
+                if (tzPart && tzPart.value) shortName = tzPart.value;
+            } catch (_) {}
+        }
+
+        const badgeLabel =
+            shortName === utcLabel ? utcLabel : shortName + " (" + utcLabel + ")";
+        return { shortName: shortName, utcLabel: utcLabel, badgeLabel: badgeLabel };
+    }
+
+    function formatLocalDisplay(isoStr) {
+        if (!isoStr) return "";
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return "";
+        const tz = getVisitorTimezoneInfo();
+        const day = String(d.getDate()).padStart(2, "0");
+        const mon = BULAN_ID_SHORT[d.getMonth()];
+        const year = d.getFullYear();
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        return day + " " + mon + " " + year + ", " + hh + ":" + mm + " " + tz.shortName;
+    }
+
+    const footerTzEl = document.getElementById("footer-timezone");
+    if (footerTzEl) {
+        footerTzEl.textContent = getVisitorTimezoneInfo().badgeLabel;
+    }
+
+    document.querySelectorAll("[data-local-time]").forEach(function (el) {
+        const iso = el.getAttribute("data-local-time");
+        if (!iso) return;
+        const formatted = formatLocalDisplay(iso);
+        if (!formatted) return;
+        const prefix = el.getAttribute("data-time-prefix") || "";
+        el.textContent = prefix + formatted;
+    });
+
     const clockEl = document.getElementById("live-wita-clock");
     if (clockEl) {
-        function updateWitaClock() {
+        function updateLocalClock() {
             try {
                 const now = new Date();
+                const tz = getVisitorTimezoneInfo();
                 const formatted = new Intl.DateTimeFormat("id-ID", {
-                    timeZone: "Asia/Makassar",
                     hour: "2-digit",
                     minute: "2-digit",
                     second: "2-digit",
                     hour12: false,
                 }).format(now);
-                clockEl.textContent = formatted.replace(/\./g, ":") + " WITA";
+                clockEl.textContent = formatted.replace(/\./g, ":") + " " + tz.shortName;
             } catch (_) {}
         }
-        updateWitaClock();
-        window.setInterval(updateWitaClock, 1000);
+        updateLocalClock();
+        window.setInterval(updateLocalClock, 1000);
     }
 
     // =========================================================================

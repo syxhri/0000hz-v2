@@ -29,7 +29,7 @@ from app.security import (
     is_allowed_audio_preview_url,
     now_utc_naive,
     now_wita,
-    parse_wita_datetime_local,
+    parse_datetime_local_with_offset,
 )
 
 main_bp = Blueprint("main", __name__)
@@ -104,6 +104,7 @@ def send_message():
 
     enable_capsule = request.form.get("enable_capsule") == "on"
     unlock_at_raw = (request.form.get("unlock_at") or "").strip()
+    tz_offset_minutes = (request.form.get("tz_offset_minutes") or "").strip()
 
     form_data = {
         "recipient_name": recipient_name,
@@ -118,6 +119,7 @@ def send_message():
         "song_apple_url": song_apple_url,
         "enable_capsule": enable_capsule,
         "unlock_at": unlock_at_raw,
+        "tz_offset_minutes": tz_offset_minutes,
     }
 
     errors: list[str] = []
@@ -142,12 +144,12 @@ def send_message():
     unlock_at_utc = None
     if enable_capsule:
         if not unlock_at_raw:
-            errors.append("Tentukan tanggal dan jam buka pesan (zona WITA).")
+            errors.append("Tentukan tanggal dan jam buka pesan.")
         else:
             try:
-                unlock_at_utc = parse_wita_datetime_local(unlock_at_raw)
+                unlock_at_utc = parse_datetime_local_with_offset(unlock_at_raw, tz_offset_minutes)
                 if unlock_at_utc <= now_utc_naive():
-                    errors.append("Waktu buka harus lebih besar dari waktu WITA saat ini.")
+                    errors.append("Waktu buka harus lebih besar dari waktu saat ini.")
             except ValueError:
                 errors.append("Format tanggal dan jam tidak valid.")
 
