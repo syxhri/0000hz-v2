@@ -812,6 +812,11 @@
             for (let i = 0; i < bars; i++) {
                 const t = (i + 0.5) / bars;
                 const env = Math.pow(Math.sin(t * Math.PI), 1.45);
+                const distToPointer = Math.abs(t - smoothPointerX);
+                const pointerFalloff =
+                    pointerEnergy > 0.005
+                        ? Math.exp(-Math.pow(distToPointer * 4.5, 2)) * pointerEnergy
+                        : 0;
                 let targetH;
                 let alpha;
 
@@ -822,24 +827,32 @@
                         Math.max(1, Math.floor(Math.pow(symDist, 1.4) * 42) + 1)
                     );
                     const val = freqData[binIndex] / 255;
-                    targetH = Math.max(2, val * h * (0.58 + metrics.beat * 0.22) * env);
-                    alpha = 0.05 + val * 0.24 + metrics.beat * 0.08;
+                    targetH = Math.max(
+                        2,
+                        val * h * (0.58 + metrics.beat * 0.22 + pointerFalloff * 0.35) * env +
+                            pointerFalloff * h * 0.28
+                    );
+                    alpha = 0.05 + val * 0.24 + metrics.beat * 0.08 + pointerFalloff * 0.22;
                 } else {
                     const gentle = Math.abs(
                         Math.sin(t * 9 + phase * 0.85) * Math.cos(t * 4.5 - phase * 0.55)
                     );
-                    targetH = Math.max(2, gentle * h * 0.26 * energy * env);
-                    alpha = 0.035 + energy * 0.04;
+                    const hoverBar = pointerFalloff * (0.38 + 0.62 * Math.abs(Math.sin(t * 14 - phase * 2.1)));
+                    targetH = Math.max(
+                        2,
+                        gentle * h * 0.26 * energy * env + hoverBar * h * 0.52
+                    );
+                    alpha = 0.035 + energy * 0.04 + pointerFalloff * 0.28;
                 }
 
-                smoothedBars[i] += (targetH - smoothedBars[i]) * 0.16;
+                smoothedBars[i] += (targetH - smoothedBars[i]) * 0.2;
                 const barH = smoothedBars[i];
                 const x = t * w;
 
                 ctx.beginPath();
                 ctx.moveTo(x, mid - barH / 2);
                 ctx.lineTo(x, mid + barH / 2);
-                ctx.strokeStyle = "rgba(255, 255, 255, " + Math.min(0.45, alpha).toFixed(3) + ")";
+                ctx.strokeStyle = "rgba(255, 255, 255, " + Math.min(0.6, alpha).toFixed(3) + ")";
                 ctx.stroke();
             }
             ctx.restore();
@@ -865,13 +878,16 @@
                 const t = i / (CURVE_POINTS - 1);
                 const x = t * w;
                 // Envelope lembut agar kedua ujung menyatu halus ke sumbu tengah
-                const env = Math.pow(Math.sin(t * Math.PI), 1.55);
+                const env = Math.pow(Math.sin(t * Math.PI), 1.45);
 
                 const distToPointer = Math.abs(t - smoothPointerX);
-                const pointerBoost =
+                const pointerGaussian =
                     pointerEnergy > 0.005
-                        ? Math.exp(-Math.pow(distToPointer * 5.2, 2)) * pointerEnergy * 0.55
+                        ? Math.exp(-Math.pow(distToPointer * 3.8, 2)) * pointerEnergy
                         : 0;
+                const pointerBoost = pointerGaussian * 1.85;
+                const pointerRipple =
+                    pointerGaussian * Math.sin(distToPointer * 18 - phase * 2.4 + phaseShift) * 0.42;
 
                 // Gelombang organik dasar (2 harmonik rendah yang mengalir pelan)
                 const organic =
@@ -890,12 +906,17 @@
                     audioLift = (binEnergy * 0.65 + metrics.beat * 0.45) * audioWeight;
                 }
 
-                const targetYOffset =
-                    organic * (h * 0.28 * (ampScale + audioLift) * (1 + pointerBoost) * env);
+                const rawOffset =
+                    (organic * (ampScale + audioLift) * (1 + pointerBoost) + pointerRipple) *
+                    (h * 0.28 * env);
+                // Clamp agar gelombang tidak terpotong kasar di tepi atas/bawah kanvas
+                const maxAmp = h * 0.46;
+                const targetYOffset = Math.max(-maxAmp, Math.min(maxAmp, rawOffset));
 
                 if (audioWeight === 1) {
-                    // Smoothing temporal ekstra lembut pada gelombang utama
-                    smoothedOffsets[i] += (targetYOffset - smoothedOffsets[i]) * 0.18;
+                    // Smoothing temporal lembut & responsif saat hover
+                    const smoothing = pointerEnergy > 0.05 ? 0.26 : 0.18;
+                    smoothedOffsets[i] += (targetYOffset - smoothedOffsets[i]) * smoothing;
                     pts.push({ x: x, y: mid + smoothedOffsets[i] });
                 } else {
                     pts.push({ x: x, y: mid + targetYOffset });
@@ -905,7 +926,7 @@
             return pts;
         }
 
-        function drawSilkRibbon(pts, w, h, alpha, lineWidth, withGlow, fillAlpha) {
+        function drawSilkRibbon(pts, w, h, alpha, lineWidth, withGlow, fillAlpha, glowBlur) {
             const mid = h / 2;
 
             // Isi aura tipis lembut di sekitar gelombang utama
@@ -915,10 +936,10 @@
                 ctx.lineTo(0, mid);
                 ctx.closePath();
 
-                const grad = ctx.createLinearGradient(0, mid - h * 0.4, 0, mid + h * 0.4);
-                grad.addColorStop(0, "rgba(255, 255, 255, " + fillAlpha.toFixed(3) + ")");
-                grad.addColorStop(0.5, "rgba(255, 255, 255, " + (fillAlpha * 0.2).toFixed(3) + ")");
-                grad.addColorStop(1, "rgba(255, 255, 255, " + fillAlpha.toFixed(3) + ")");
+                const grad = ctx.createLinearGradient(0, mid - h * 0.45, 0, mid + h * 0.45);
+                grad.addColorStop(0, "rgba(255, 255, 255, " + Math.min(0.28, fillAlpha).toFixed(3) + ")");
+                grad.addColorStop(0.5, "rgba(255, 255, 255, " + Math.min(0.08, fillAlpha * 0.25).toFixed(3) + ")");
+                grad.addColorStop(1, "rgba(255, 255, 255, " + Math.min(0.28, fillAlpha).toFixed(3) + ")");
                 ctx.fillStyle = grad;
                 ctx.fill();
             }
@@ -927,12 +948,12 @@
             traceSmoothSpline(pts);
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
-            ctx.strokeStyle = "rgba(255, 255, 255, " + alpha.toFixed(3) + ")";
+            ctx.strokeStyle = "rgba(255, 255, 255, " + Math.min(1, alpha).toFixed(3) + ")";
             ctx.lineWidth = lineWidth;
 
             if (withGlow) {
-                ctx.shadowColor = "rgba(255, 255, 255, 0.35)";
-                ctx.shadowBlur = 12;
+                ctx.shadowColor = "rgba(255, 255, 255, " + (0.35 + pointerEnergy * 0.3).toFixed(2) + ")";
+                ctx.shadowBlur = glowBlur || 12;
             }
 
             ctx.stroke();
@@ -948,9 +969,21 @@
 
             const metrics = readLiveAudioMetrics();
 
+            // Aura cahaya halus mengikuti posisi kursor saat hover di gelombang
+            if (pointerEnergy > 0.01) {
+                const hx = smoothPointerX * w;
+                const haloR = Math.max(90, w * 0.16);
+                const halo = ctx.createRadialGradient(hx, h / 2, 0, hx, h / 2, haloR);
+                halo.addColorStop(0, "rgba(255, 255, 255, " + (0.14 * pointerEnergy).toFixed(3) + ")");
+                halo.addColorStop(0.5, "rgba(255, 255, 255, " + (0.045 * pointerEnergy).toFixed(3) + ")");
+                halo.addColorStop(1, "rgba(255, 255, 255, 0)");
+                ctx.fillStyle = halo;
+                ctx.fillRect(0, 0, w, h);
+            }
+
             // Garis sumbu tengah sangat halus dengan pudar di kedua ujung
             const axisGrad = ctx.createLinearGradient(0, 0, w, 0);
-            const axisAlpha = 0.06 + metrics.beat * 0.08;
+            const axisAlpha = 0.06 + metrics.beat * 0.08 + pointerEnergy * 0.12;
             axisGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
             axisGrad.addColorStop(0.2, "rgba(255, 255, 255, " + axisAlpha.toFixed(3) + ")");
             axisGrad.addColorStop(0.8, "rgba(255, 255, 255, " + axisAlpha.toFixed(3) + ")");
@@ -963,24 +996,27 @@
             ctx.stroke();
 
             const targetAmp =
-                audioState === "playing"
+                (audioState === "playing"
                     ? metrics.hasSignal
                         ? 0.72 + metrics.overall * 1.15 + metrics.beat * 0.45
                         : 1.1
                     : audioState === "paused"
                     ? 0.32
-                    : 0.72;
+                    : 0.72) +
+                pointerEnergy * 0.35;
             const targetSpeed =
-                audioState === "playing"
+                (audioState === "playing"
                     ? 0.026 + metrics.overall * 0.042 + metrics.beat * 0.024
                     : audioState === "paused"
                     ? 0.005
-                    : 0.017;
+                    : 0.017) +
+                pointerEnergy * 0.014;
 
-            currentAmp += (targetAmp - currentAmp) * 0.08;
-            currentSpeed += (targetSpeed - currentSpeed) * 0.07;
-            pointerEnergy += ((pointerActive ? 1 : 0) - pointerEnergy) * 0.07;
-            smoothPointerX += (pointerX - smoothPointerX) * 0.1;
+            currentAmp += (targetAmp - currentAmp) * 0.1;
+            currentSpeed += (targetSpeed - currentSpeed) * 0.09;
+            const pointerEase = pointerActive ? 0.14 : 0.06;
+            pointerEnergy += ((pointerActive ? 1 : 0) - pointerEnergy) * pointerEase;
+            smoothPointerX += (pointerX - smoothPointerX) * 0.18;
 
             drawSoftBackdropBars(w, h, currentAmp, metrics);
 
@@ -990,17 +1026,26 @@
             const ribbonEcho = buildSilkPoints(w, h, currentAmp * 0.92, 4.0, 1.05, 0.35, 0.5, metrics);
             const ribbonMain = buildSilkPoints(w, h, currentAmp * 1.0, 3.6, 1.25, 0, 1.0, metrics);
 
-            drawSilkRibbon(ribbonBack, w, h, 0.13, 1.1, false, 0);
-            drawSilkRibbon(ribbonMid, w, h, 0.26, 1.35, false, 0.045 + metrics.beat * 0.04);
-            drawSilkRibbon(ribbonEcho, w, h, 0.42, 1.4, false, 0);
+            drawSilkRibbon(ribbonBack, w, h, 0.13 + pointerEnergy * 0.1, 1.1 + pointerEnergy * 0.3, false, 0);
+            drawSilkRibbon(
+                ribbonMid,
+                w,
+                h,
+                0.26 + pointerEnergy * 0.16,
+                1.35 + pointerEnergy * 0.4,
+                false,
+                0.045 + metrics.beat * 0.04 + pointerEnergy * 0.04
+            );
+            drawSilkRibbon(ribbonEcho, w, h, 0.42 + pointerEnergy * 0.2, 1.4 + pointerEnergy * 0.45, false, 0);
             drawSilkRibbon(
                 ribbonMain,
                 w,
                 h,
-                0.86 + metrics.beat * 0.14,
-                1.8 + metrics.beat * 0.5,
+                0.86 + metrics.beat * 0.14 + pointerEnergy * 0.14,
+                1.8 + metrics.beat * 0.5 + pointerEnergy * 0.85,
                 true,
-                0.065 + metrics.beat * 0.06
+                0.065 + metrics.beat * 0.06 + pointerEnergy * 0.07,
+                12 + pointerEnergy * 10
             );
 
             if (!reduceMotion) {

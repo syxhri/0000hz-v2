@@ -565,8 +565,9 @@ body[data-audio-state="paused"] .eq-bars span {
     transition: border-color 0.35s ease;
 }
 
+.wave-visualizer:hover,
 body[data-audio-state="playing"] .wave-visualizer {
-    border-color: rgba(255, 255, 255, 0.24);
+    border-color: rgba(255, 255, 255, 0.26);
 }
 
 .hz-canvas {
