@@ -2552,8 +2552,7 @@ html[data-theme="light"] .dial-needle {
 }
 
 html[data-theme="light"] .cassette-card,
-html[data-theme="light"] .detail-page-card,
-html[data-theme="light"] .form-section {
+html[data-theme="light"] .detail-page-card {
     box-shadow: 0 2px 14px rgba(17, 17, 20, 0.035);
 }
 
@@ -3454,16 +3453,20 @@ html[data-theme="light"] .preview-progress-bar {
 
 html[data-theme="light"] .detail-player,
 html[data-theme="light"] .selected-song-box,
-html[data-theme="light"] .song-result-item,
-html[data-theme="light"] .capsule-locked-body,
-html[data-theme="light"] .admin-row,
-html[data-theme="light"] .form-section {
-    background: #f5f5f2;
+html[data-theme="light"] .song-result-item {
+    background: rgba(17, 17, 20, 0.035);
     border-color: rgba(17, 17, 20, 0.12);
 }
 
-html[data-theme="light"] .detail-page-card,
+html[data-theme="light"] .capsule-locked-body,
+html[data-theme="light"] .admin-row,
 html[data-theme="light"] .form-section {
+    background: transparent !important;
+    border-color: rgba(17, 17, 20, 0.12);
+    box-shadow: none !important;
+}
+
+html[data-theme="light"] .detail-page-card {
     background: #ffffff;
 }
 

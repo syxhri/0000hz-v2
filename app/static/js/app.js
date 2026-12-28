@@ -133,6 +133,16 @@
     audio.preload = "metadata";
     audio.volume = 1.0;
 
+    // Audio element cadangan TANPA Web Audio API agar fallback CDN eksternal
+    // tidak pernah dibisukan/diblokir CORS oleh browser
+    const fallbackAudio = new Audio();
+    fallbackAudio.preload = "metadata";
+    fallbackAudio.volume = 1.0;
+
+    function getActiveAudio() {
+        return usedFallback ? fallbackAudio : audio;
+    }
+
     const shockwaveLayer = document.getElementById("beat-shockwave-layer");
 
     function triggerShockwave(strength) {
@@ -275,9 +285,10 @@
     }
 
     function syncAllTrackUI() {
+        const activeEl = getActiveAudio();
         const pct =
-            audio.duration && Number.isFinite(audio.duration)
-                ? Math.min(100, (audio.currentTime / audio.duration) * 100)
+            activeEl.duration && Number.isFinite(activeEl.duration)
+                ? Math.min(100, (activeEl.currentTime / activeEl.duration) * 100)
                 : 0;
 
         document.querySelectorAll(".preview-btn").forEach(function (btn) {
@@ -328,12 +339,12 @@
             }
             if (detailTimeCurrent) {
                 detailTimeCurrent.textContent =
-                    isDetailMatch && audioState !== "idle" ? formatSeconds(audio.currentTime) : "0:00";
+                    isDetailMatch && audioState !== "idle" ? formatSeconds(activeEl.currentTime) : "0:00";
             }
             if (detailTimeTotal) {
                 detailTimeTotal.textContent =
-                    isDetailMatch && audio.duration && Number.isFinite(audio.duration)
-                        ? formatSeconds(audio.duration)
+                    isDetailMatch && activeEl.duration && Number.isFinite(activeEl.duration)
+                        ? formatSeconds(activeEl.duration)
                         : "0:30";
             }
         }
@@ -351,6 +362,24 @@
         syncAllTrackUI();
     }
 
+    function stopBothAudio() {
+        audio.pause();
+        fallbackAudio.pause();
+    }
+
+    function playViaFallback() {
+        if (!currentFallbackUrl || usedFallback) {
+            resetAudioState();
+            return;
+        }
+        usedFallback = true;
+        audio.pause();
+        fallbackAudio.src = currentFallbackUrl;
+        fallbackAudio.currentTime = 0;
+        syncAllTrackUI();
+        fallbackAudio.play().catch(resetAudioState);
+    }
+
     function togglePreview(btn) {
         const url = btn.getAttribute("data-preview-url");
         if (!url) return;
@@ -360,22 +389,25 @@
         const fallbackUrl = btn.getAttribute("data-fallback-url") || "";
 
         if (currentKey === key && audioState === "playing") {
-            audio.pause();
+            stopBothAudio();
             audioState = "paused";
             syncAllTrackUI();
             return;
         }
 
         if (currentKey === key && audioState === "paused") {
-            ensureWebAudio();
+            const activeEl = getActiveAudio();
+            if (!usedFallback) ensureWebAudio();
             audioState = "playing";
             syncAllTrackUI();
-            audio.play().catch(resetAudioState);
+            activeEl.play().catch(function () {
+                if (!usedFallback) playViaFallback();
+                else resetAudioState();
+            });
             return;
         }
 
-        audio.pause();
-        ensureWebAudio();
+        stopBothAudio();
 
         currentKey = key;
         currentUrl = url;
@@ -384,17 +416,20 @@
         currentTitle = title;
         audioState = "playing";
 
-        audio.src = url;
-        syncAllTrackUI();
-        audio.play().catch(function () {
-            if (!usedFallback && currentFallbackUrl && currentFallbackUrl !== url) {
-                usedFallback = true;
-                audio.src = currentFallbackUrl;
-                audio.play().catch(resetAudioState);
-            } else {
-                resetAudioState();
-            }
-        });
+        const isSameOrigin = url.startsWith("/") || url.startsWith(window.location.origin);
+        if (isSameOrigin) {
+            ensureWebAudio();
+            audio.src = url;
+            syncAllTrackUI();
+            audio.play().catch(function () {
+                playViaFallback();
+            });
+        } else {
+            usedFallback = true;
+            fallbackAudio.src = url;
+            syncAllTrackUI();
+            fallbackAudio.play().catch(resetAudioState);
+        }
     }
 
     function seekTrack(trackEl, clientX) {
@@ -403,26 +438,37 @@
         const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
         const targetMsgId = trackEl.getAttribute("data-progress-for");
         const targetKey = targetMsgId ? "msg-" + targetMsgId : null;
-        if (targetKey && currentKey === targetKey && audio.duration && Number.isFinite(audio.duration)) {
-            audio.currentTime = ratio * audio.duration;
+        const activeEl = getActiveAudio();
+        if (targetKey && currentKey === targetKey && activeEl.duration && Number.isFinite(activeEl.duration)) {
+            activeEl.currentTime = ratio * activeEl.duration;
             syncAllTrackUI();
         }
     }
 
-    audio.addEventListener("timeupdate", syncAllTrackUI);
-    audio.addEventListener("loadedmetadata", syncAllTrackUI);
+    audio.addEventListener("timeupdate", function () { if (!usedFallback) syncAllTrackUI(); });
+    audio.addEventListener("loadedmetadata", function () { if (!usedFallback) syncAllTrackUI(); });
     audio.addEventListener("ended", function () {
-        audio.currentTime = 0;
-        resetAudioState();
+        if (!usedFallback) {
+            audio.currentTime = 0;
+            resetAudioState();
+        }
     });
     audio.addEventListener("error", function () {
-        if (!usedFallback && currentFallbackUrl && currentFallbackUrl !== currentUrl) {
-            usedFallback = true;
-            audio.src = currentFallbackUrl;
-            audio.play().catch(resetAudioState);
-            return;
+        if (!usedFallback && audioState === "playing") {
+            playViaFallback();
         }
-        resetAudioState();
+    });
+
+    fallbackAudio.addEventListener("timeupdate", function () { if (usedFallback) syncAllTrackUI(); });
+    fallbackAudio.addEventListener("loadedmetadata", function () { if (usedFallback) syncAllTrackUI(); });
+    fallbackAudio.addEventListener("ended", function () {
+        if (usedFallback) {
+            fallbackAudio.currentTime = 0;
+            resetAudioState();
+        }
+    });
+    fallbackAudio.addEventListener("error", function () {
+        if (usedFallback) resetAudioState();
     });
 
     document.addEventListener("click", function (event) {
@@ -443,9 +489,10 @@
 
     window.ZeroHzAudio = {
         stop: function () {
-            audio.pause();
+            stopBothAudio();
             try {
                 audio.currentTime = 0;
+                fallbackAudio.currentTime = 0;
             } catch (_) {}
             resetAudioState();
         },
@@ -500,7 +547,7 @@
         let rawOverall = 0;
         let analyserAlive = false;
 
-        if (webAudioReady && analyser && freqData && timeData) {
+        if (webAudioReady && analyser && freqData && timeData && !usedFallback) {
             analyser.getByteTimeDomainData(timeData);
             analyser.getByteFrequencyData(freqData);
 
