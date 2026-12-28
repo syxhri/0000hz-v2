@@ -1933,9 +1933,13 @@
             activeRecStopFn = null;
         };
 
+        const stripH = Math.max(40, Math.round(recCanvas.height * 0.065));
+        const stripY = 0;
+
         function drawFrame() {
             if (!animRunning) return;
-            rctx.drawImage(baseSnapshot, 0, 0);
+            // Hanya repaint strip equalizer kecil di bagian atas agar main thread ringan & audio tidak tersendat
+            rctx.drawImage(baseSnapshot, 0, stripY, recW, stripH, 0, stripY, recW, stripH);
 
             analyser.getByteFrequencyData(freqBins);
             let sum = 0;
@@ -1944,17 +1948,18 @@
 
             // Overlay indikator live beat wave tipis & elegan di bagian paling atas kartu
             const bars = 24;
-            const totalW = recCanvas.width * 0.42;
-            const startX = (recCanvas.width - totalW) / 2;
-            const barW = Math.max(4, (totalW / bars) * 0.55);
+            const totalW = recW * 0.42;
+            const startX = (recW - totalW) / 2;
+            const barW = Math.max(2, (totalW / bars) * 0.55);
             const stepX = totalW / bars;
-            const baseY = 38;
+            const baseY = Math.round(stripH * 0.55);
+            const maxBar = Math.max(10, Math.round(stripH * 0.42));
             rctx.save();
             rctx.fillStyle = barColor;
             rctx.globalAlpha = 0.55 + energy * 0.35;
             for (let i = 0; i < bars; i++) {
                 const v = (freqBins[Math.min(freqBins.length - 1, i)] || 0) / 255;
-                const bh = Math.max(4, 4 + v * 28);
+                const bh = Math.max(3, 3 + v * maxBar);
                 rctx.fillRect(startX + i * stepX, baseY - bh / 2, barW, bh);
             }
             rctx.restore();

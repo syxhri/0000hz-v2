@@ -186,16 +186,16 @@
             analyser.fftSize = 256;
             analyser.smoothingTimeConstant = 0.2;
 
-            // Gain Boost + Compressor lembut agar preview lagu jauh lebih keras & jernih tanpa pecah
+            // Gain Boost ringan + Compressor transparan agar suara lantang tanpa pumping/putus-putus
             gainNode = audioCtx.createGain();
-            gainNode.gain.value = 1.85;
+            gainNode.gain.value = 1.25;
 
             compressor = audioCtx.createDynamicsCompressor();
-            compressor.threshold.setValueAtTime(-10, audioCtx.currentTime);
-            compressor.knee.setValueAtTime(14, audioCtx.currentTime);
-            compressor.ratio.setValueAtTime(6, audioCtx.currentTime);
-            compressor.attack.setValueAtTime(0.005, audioCtx.currentTime);
-            compressor.release.setValueAtTime(0.14, audioCtx.currentTime);
+            compressor.threshold.setValueAtTime(-6, audioCtx.currentTime);
+            compressor.knee.setValueAtTime(24, audioCtx.currentTime);
+            compressor.ratio.setValueAtTime(2.5, audioCtx.currentTime);
+            compressor.attack.setValueAtTime(0.015, audioCtx.currentTime);
+            compressor.release.setValueAtTime(0.22, audioCtx.currentTime);
 
             mediaSource = audioCtx.createMediaElementSource(audio);
             mediaSource.connect(analyser);
