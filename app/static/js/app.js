@@ -1467,6 +1467,50 @@
     }
 
     // =========================================================================
+    // 9b. Toggle 6 Reaction SVG Bertema 00.00 Hz
+    // =========================================================================
+    document.addEventListener("click", function (event) {
+        const reactBtn = event.target.closest(".hz-react-btn");
+        if (!reactBtn) return;
+        event.preventDefault();
+
+        const bar = reactBtn.closest("[data-react-msg]");
+        const publicId = bar ? bar.getAttribute("data-react-msg") : "";
+        const key = reactBtn.getAttribute("data-react-key") || "";
+        if (!publicId || !key) return;
+
+        reactBtn.classList.remove("react-pop");
+        void reactBtn.offsetWidth;
+        reactBtn.classList.add("react-pop");
+
+        fetch("/api/messages/" + encodeURIComponent(publicId) + "/react", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-CSRFToken": csrfToken,
+            },
+            body: JSON.stringify({ reaction: key }),
+        })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+                if (!data || !data.counts) return;
+                const mineSet = new Set(data.mine || []);
+                bar.querySelectorAll(".hz-react-btn").forEach(function (btn) {
+                    const bk = btn.getAttribute("data-react-key");
+                    const isMine = mineSet.has(bk);
+                    btn.classList.toggle("is-active", isMine);
+                    btn.setAttribute("aria-pressed", String(isMine));
+                    const cntEl = btn.querySelector(".hz-react-count");
+                    if (cntEl && bk in data.counts) {
+                        cntEl.textContent = String(data.counts[bk]);
+                    }
+                });
+            })
+            .catch(function () {});
+    });
+
+    // =========================================================================
     // 10. Tight 2-Column Masonry Grid (Urut Kiri→Kanan & Rapat ke Atas Tanpa Gap)
     // =========================================================================
     const feedGrid = document.querySelector(".cassette-grid");

@@ -216,6 +216,23 @@ def _create_tables(cursor) -> None:
         """
     )
 
+    # Tabel reaction lucu bertema 00.00 Hz
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS message_reactions (
+            id SERIAL PRIMARY KEY,
+            message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            reaction_key VARCHAR(32) NOT NULL,
+            reactor_key VARCHAR(64) NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (message_id, reaction_key, reactor_key)
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reactions_msg ON message_reactions (message_id)"
+    )
+
     # Backfill public_id bagi pesan lama yang belum memilikinya
     cursor.execute("SELECT id FROM messages WHERE public_id IS NULL OR public_id = ''")
     missing_rows = cursor.fetchall()
@@ -914,6 +931,106 @@ def list_all_messages_for_admin(
             "sender_fingerprint": row.get("sender_fingerprint") or "",
         })
     return items
+
+
+ALLOWED_REACTIONS = (
+    "heart_wave",
+    "sad_cloud",
+    "sparkle_tune",
+    "hug_signal",
+    "ouch_static",
+    "moon_vibe",
+)
+
+
+def get_reactions_summary(message_id: int, reactor_key: str = "") -> dict:
+    """Mengambil jumlah tiap reaction dan daftar reaction yang aktif milik pengunjung saat ini."""
+    counts = {k: 0 for k in ALLOWED_REACTIONS}
+    mine: list[str] = []
+    rkey = (reactor_key or "").strip()[:64]
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT reaction_key, COUNT(*) AS cnt
+                FROM message_reactions
+                WHERE message_id = %s
+                GROUP BY reaction_key
+                """,
+                (message_id,),
+            )
+            for row in cursor.fetchall():
+                rk = row.get("reaction_key")
+                if rk in counts:
+                    counts[rk] = int(row.get("cnt") or 0)
+
+            if rkey:
+                cursor.execute(
+                    """
+                    SELECT reaction_key
+                    FROM message_reactions
+                    WHERE message_id = %s AND reactor_key = %s
+                    """,
+                    (message_id, rkey),
+                )
+                mine = [r["reaction_key"] for r in cursor.fetchall() if r.get("reaction_key") in counts]
+    finally:
+        conn.close()
+
+    return {"counts": counts, "mine": mine}
+
+
+def toggle_message_reaction(public_id: str, reaction_key: str, reactor_key: str) -> dict | None:
+    """Menambah atau membatalkan reaction SVG pada pesan publik yang sudah terbuka."""
+    cleaned_pid = (public_id or "").strip().lower()[:24]
+    rk = (reaction_key or "").strip().lower()
+    rkey = (reactor_key or "").strip()[:64]
+    if not cleaned_pid or rk not in ALLOWED_REACTIONS or not rkey:
+        return None
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, unlock_at FROM messages WHERE public_id = %s AND is_hidden = 0",
+                (cleaned_pid,),
+            )
+            msg = cursor.fetchone()
+            if not msg or (msg.get("unlock_at") and now_utc_naive() < msg["unlock_at"]):
+                return None
+
+            msg_id = msg["id"]
+            cursor.execute(
+                """
+                SELECT id FROM message_reactions
+                WHERE message_id = %s AND reaction_key = %s AND reactor_key = %s
+                """,
+                (msg_id, rk, rkey),
+            )
+            existing = cursor.fetchone()
+            if existing:
+                cursor.execute("DELETE FROM message_reactions WHERE id = %s", (existing["id"],))
+                active = False
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO message_reactions (message_id, reaction_key, reactor_key, created_at)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (message_id, reaction_key, reactor_key) DO NOTHING
+                    """,
+                    (msg_id, rk, rkey, now_utc_naive()),
+                )
+                active = True
+        conn.commit()
+    finally:
+        conn.close()
+
+    summary = get_reactions_summary(msg_id, rkey)
+    summary["active"] = active
+    summary["reaction_key"] = rk
+    return summary
 
 
 def register_message_view(

@@ -5127,3 +5127,68 @@ html[data-theme="light"] .reply-item-text {
     width: 100%;
     margin: 0;
 }
+
+
+/* --- 6 Custom SVG 00.00 Hz Reactions Bar --- */
+.hz-reactions-bar {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.45rem;
+    padding-top: 0.9rem;
+    border-top: 1px dashed var(--line);
+}
+
+.hz-react-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.48rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--silver);
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.hz-react-btn:hover {
+    border-color: var(--line-strong);
+    color: var(--white-pure);
+    background: var(--white-soft);
+    transform: translateY(-2px);
+}
+
+.hz-react-btn.is-active {
+    background: var(--white-pure);
+    color: var(--bg);
+    border-color: var(--white-pure);
+}
+
+.hz-react-count {
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.hz-react-btn.react-pop {
+    animation: hzReactPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes hzReactPop {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.16); }
+    100% { transform: scale(1); }
+}
+
+html[data-theme="light"] .hz-react-btn.is-active {
+    background: #141418;
+    color: #ffffff;
+    border-color: #141418;
+}
+
+@media (max-width: 639px) {
+    .hz-reactions-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}

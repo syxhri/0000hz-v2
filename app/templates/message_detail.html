@@ -209,6 +209,96 @@
             {% endif %}
         {% endif %}
 
+        {% if not message.is_locked %}
+            <!-- 6 Reaction Lucu Bertema 00.00 Hz (SVG Custom) -->
+            <div class="hz-reactions-bar" data-react-msg="{{ message.public_id }}" role="group" aria-label="Reaksi untuk pesan ini">
+                <button type="button"
+                        class="hz-react-btn {% if 'heart_wave' in reactions.mine %}is-active{% endif %}"
+                        data-react-key="heart_wave"
+                        title="Frekuensi Hati"
+                        aria-label="Frekuensi Hati"
+                        aria-pressed="{{ 'true' if 'heart_wave' in reactions.mine else 'false' }}">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20.4 5.6a5.1 5.1 0 0 0-7.2 0L12 6.8l-1.2-1.2a5.1 5.1 0 0 0-7.2 7.2l1.2 1.2L12 21l7.2-7 1.2-1.2a5.1 5.1 0 0 0 0-7.2z"></path>
+                        <polyline points="7.5 12.2 9.8 12.2 11 9.6 13 14.4 14.2 12.2 16.5 12.2"></polyline>
+                    </svg>
+                    <span class="hz-react-count mono-text">{{ reactions.counts.get('heart_wave', 0) }}</span>
+                </button>
+
+                <button type="button"
+                        class="hz-react-btn {% if 'sad_cloud' in reactions.mine %}is-active{% endif %}"
+                        data-react-key="sad_cloud"
+                        title="Hujan Pelan"
+                        aria-label="Hujan Pelan"
+                        aria-pressed="{{ 'true' if 'sad_cloud' in reactions.mine else 'false' }}">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.5 15H7a4 4 0 0 1-.8-7.9A5.5 5.5 0 0 1 16.9 6a3.5 3.5 0 0 1 .6 9z"></path>
+                        <line x1="8.5" y1="18" x2="7.5" y2="20"></line>
+                        <line x1="12.5" y1="18" x2="11.5" y2="20.5"></line>
+                        <line x1="16.5" y1="18" x2="15.5" y2="20"></line>
+                    </svg>
+                    <span class="hz-react-count mono-text">{{ reactions.counts.get('sad_cloud', 0) }}</span>
+                </button>
+
+                <button type="button"
+                        class="hz-react-btn {% if 'sparkle_tune' in reactions.mine %}is-active{% endif %}"
+                        data-react-key="sparkle_tune"
+                        title="Nada Manis"
+                        aria-label="Nada Manis"
+                        aria-pressed="{{ 'true' if 'sparkle_tune' in reactions.mine else 'false' }}">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 17.5V7l10-2v10.5"></path>
+                        <circle cx="6.8" cy="17.5" r="2.2"></circle>
+                        <circle cx="16.8" cy="15.5" r="2.2"></circle>
+                        <line x1="4.5" y1="5" x2="4.5" y2="8"></line>
+                        <line x1="3" y1="6.5" x2="6" y2="6.5"></line>
+                    </svg>
+                    <span class="hz-react-count mono-text">{{ reactions.counts.get('sparkle_tune', 0) }}</span>
+                </button>
+
+                <button type="button"
+                        class="hz-react-btn {% if 'hug_signal' in reactions.mine %}is-active{% endif %}"
+                        data-react-key="hug_signal"
+                        title="Peluk Sinyal"
+                        aria-label="Peluk Sinyal"
+                        aria-pressed="{{ 'true' if 'hug_signal' in reactions.mine else 'false' }}">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="2.4" fill="currentColor"></circle>
+                        <path d="M8.5 8.5a5 5 0 0 0 0 7"></path>
+                        <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+                        <path d="M5.5 5.5a9.2 9.2 0 0 0 0 13"></path>
+                        <path d="M18.5 5.5a9.2 9.2 0 0 1 0 13"></path>
+                    </svg>
+                    <span class="hz-react-count mono-text">{{ reactions.counts.get('hug_signal', 0) }}</span>
+                </button>
+
+                <button type="button"
+                        class="hz-react-btn {% if 'ouch_static' in reactions.mine %}is-active{% endif %}"
+                        data-react-key="ouch_static"
+                        title="Kena Static"
+                        aria-label="Kena Static"
+                        aria-pressed="{{ 'true' if 'ouch_static' in reactions.mine else 'false' }}">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="13 2 4.5 13 11 13 10 22 19.5 10 13 10 13 2"></polygon>
+                    </svg>
+                    <span class="hz-react-count mono-text">{{ reactions.counts.get('ouch_static', 0) }}</span>
+                </button>
+
+                <button type="button"
+                        class="hz-react-btn {% if 'moon_vibe' in reactions.mine %}is-active{% endif %}"
+                        data-react-key="moon_vibe"
+                        title="Malam Tenang"
+                        aria-label="Malam Tenang"
+                        aria-pressed="{{ 'true' if 'moon_vibe' in reactions.mine else 'false' }}">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20.2 14.3A8.5 8.5 0 0 1 9.7 3.8a8.5 8.5 0 1 0 10.5 10.5z"></path>
+                        <circle cx="17" cy="6.5" r="1" fill="currentColor"></circle>
+                    </svg>
+                    <span class="hz-react-count mono-text">{{ reactions.counts.get('moon_vibe', 0) }}</span>
+                </button>
+            </div>
+        {% endif %}
+
         <!-- Baris Aksi: Salin Tautan, Export PNG & Share Sosial -->
         <div class="detail-action-bar">
             <button type="button" class="btn-ghost btn-sm" id="detail-copy-link-btn" data-share-url="{{ share_url }}">

@@ -25,11 +25,13 @@ from app.db import (
     get_message_reply_inbox,
     get_public_message_by_id,
     get_public_message_by_public_id,
+    get_reactions_summary,
     list_my_replies_for_message,
     list_public_categories,
     list_public_messages,
     register_message_view,
     suggest_recipients,
+    toggle_message_reaction,
     verify_recovery_pin,
 )
 from app.giphy import is_allowed_giphy_url, search_gifs_paginated
@@ -88,12 +90,18 @@ def view_message(public_id: str):
     if not message:
         abort(404)
 
+    meta = extract_sender_metadata(request)
+    viewer_key = meta["sender_fingerprint"] or (session.get("replier_token") or "")
     if not message.get("is_locked"):
-        meta = extract_sender_metadata(request)
-        viewer_key = meta["sender_fingerprint"] or (session.get("replier_token") or "")
         view_res = register_message_view(message["public_id"], viewer_key, cooldown_seconds=180)
         if view_res is not None:
             message["views_count"] = view_res[0]
+
+    reactions = (
+        get_reactions_summary(message["id"], viewer_key)
+        if not message.get("is_locked")
+        else {"counts": {}, "mine": []}
+    )
 
     replier_token = session.get("replier_token") or ""
     my_replies = (
@@ -106,6 +114,7 @@ def view_message(public_id: str):
         "message_detail.html",
         message=message,
         share_url=share_url,
+        reactions=reactions,
         my_replies=my_replies,
         max_reply_length=Config.MAX_REPLY_LENGTH,
     )
@@ -173,6 +182,19 @@ def view_reply_inbox(public_id: str, reply_token: str):
         share_url=share_url,
         inbox_url=inbox_url,
     )
+
+
+@main_bp.route("/api/messages/<string:public_id>/react", methods=["POST"])
+def api_react_message(public_id: str):
+    """Toggle salah satu dari 6 reaction SVG bertema 00.00 Hz pada pesan terbuka."""
+    body = request.get_json(silent=True) or {}
+    reaction_key = (body.get("reaction") or request.form.get("reaction") or "").strip().lower()
+    meta = extract_sender_metadata(request)
+    reactor_key = meta["sender_fingerprint"] or (session.get("replier_token") or "")
+    result = toggle_message_reaction(public_id, reaction_key, reactor_key)
+    if result is None:
+        return jsonify({"error": "Reaction tidak valid atau pesan tidak tersedia."}), 400
+    return jsonify(result)
 
 
 @main_bp.route("/api/messages/<string:public_id>/view", methods=["POST"])
