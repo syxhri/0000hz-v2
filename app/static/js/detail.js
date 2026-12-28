@@ -1707,6 +1707,246 @@
         });
     });
 
+    // =========================================================================
+    // 4. Export Video Bersuara (Kartu PNG + Wave Live Beat + Musik Preview 30 dtk)
+    // =========================================================================
+    const exportVideoBtn = document.getElementById("export-video-btn");
+    const videoPanel = document.getElementById("export-video-panel");
+    const videoStatusEl = document.getElementById("export-video-status");
+    const stopVideoBtn = document.getElementById("stop-video-btn");
+    const videoProgressBar = document.getElementById("video-progress-bar");
+    const videoPreviewEl = document.getElementById("export-video-preview");
+    const videoActionsEl = document.getElementById("export-video-actions");
+    const videoDownloadLink = document.getElementById("export-video-download");
+    const shareVideoBtn = document.getElementById("share-video-btn");
+
+    let activeRecorder = null;
+    let activeRecStopFn = null;
+    let lastVideoBlob = null;
+    let lastVideoUrl = null;
+    let lastVideoExt = "webm";
+
+    function pickVideoMimeType() {
+        const candidates = [
+            { mime: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: "mp4" },
+            { mime: "video/mp4", ext: "mp4" },
+            { mime: "video/webm;codecs=vp9,opus", ext: "webm" },
+            { mime: "video/webm;codecs=vp8,opus", ext: "webm" },
+            { mime: "video/webm", ext: "webm" },
+        ];
+        if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) {
+            return { mime: "", ext: "webm" };
+        }
+        for (let i = 0; i < candidates.length; i++) {
+            if (MediaRecorder.isTypeSupported(candidates[i].mime)) {
+                return candidates[i];
+            }
+        }
+        return { mime: "", ext: "webm" };
+    }
+
+    async function startVideoExport() {
+        if (!msg || !msg.has_song || !msg.song_preview_url) return;
+        if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+            if (videoPanel) videoPanel.classList.remove("is-hidden");
+            if (videoStatusEl) videoStatusEl.textContent = "Browser ini belum mendukung perekaman video otomatis.";
+            return;
+        }
+
+        // Hentikan audio global agar tidak dobel suara saat merekam
+        if (window.ZeroHzAudio) window.ZeroHzAudio.stop();
+        if (activeRecStopFn) activeRecStopFn();
+
+        // Pastikan panel preview & base canvas sudah dirender
+        if (exportPanel) {
+            exportPanel.classList.remove("is-hidden");
+            exportPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        if (videoPanel) videoPanel.classList.remove("is-hidden");
+        if (videoActionsEl) videoActionsEl.classList.add("is-hidden");
+        if (videoPreviewEl) videoPreviewEl.classList.add("is-hidden");
+        if (videoProgressBar) videoProgressBar.style.width = "0%";
+        if (stopVideoBtn) stopVideoBtn.classList.remove("is-hidden");
+        if (videoStatusEl) videoStatusEl.textContent = "Menyiapkan audio & kartu...";
+
+        try {
+            await renderMessagePng();
+        } catch (_) {}
+        if (!lastCleanCanvas) return;
+
+        const baseSnapshot = document.createElement("canvas");
+        baseSnapshot.width = lastCleanCanvas.width;
+        baseSnapshot.height = lastCleanCanvas.height;
+        baseSnapshot.getContext("2d").drawImage(lastCleanCanvas, 0, 0);
+
+        const recCanvas = document.createElement("canvas");
+        recCanvas.width = baseSnapshot.width;
+        recCanvas.height = baseSnapshot.height;
+        const rctx = recCanvas.getContext("2d");
+
+        // Audio same-origin proxy agar bisa masuk MediaStream tanpa diblokir CORS
+        const audioSrc = msg.audio_proxy_url || msg.song_preview_url;
+        const recAudio = new Audio();
+        recAudio.preload = "auto";
+        recAudio.src = audioSrc;
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const actx = new AudioCtx();
+        const dest = actx.createMediaStreamDestination();
+        const analyser = actx.createAnalyser();
+        analyser.fftSize = 128;
+        const srcNode = actx.createMediaElementSource(recAudio);
+        srcNode.connect(analyser);
+        analyser.connect(dest);
+        analyser.connect(actx.destination);
+
+        const freqBins = new Uint8Array(analyser.frequencyBinCount);
+        const canvasStream = recCanvas.captureStream(30);
+        const combinedStream = new MediaStream();
+        canvasStream.getVideoTracks().forEach(function (t) { combinedStream.addTrack(t); });
+        dest.stream.getAudioTracks().forEach(function (t) { combinedStream.addTrack(t); });
+
+        const picked = pickVideoMimeType();
+        lastVideoExt = picked.ext;
+        const recorder = new MediaRecorder(
+            combinedStream,
+            picked.mime ? { mimeType: picked.mime, videoBitsPerSecond: 2500000 } : undefined
+        );
+        activeRecorder = recorder;
+
+        const chunks = [];
+        recorder.ondataavailable = function (e) {
+            if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        let animRunning = true;
+        const light = cardThemeMode === "auto" ? isLightTheme() : cardThemeMode === "light";
+        const barColor = isValidHex(sandbox.textHex)
+            ? sandbox.textHex
+            : (light ? "#111114" : "#f7f7f9");
+
+        function finishRecording() {
+            if (!animRunning) return;
+            animRunning = false;
+            try { recAudio.pause(); } catch (_) {}
+            if (recorder.state !== "inactive") {
+                try { recorder.stop(); } catch (_) {}
+            }
+            if (stopVideoBtn) stopVideoBtn.classList.add("is-hidden");
+        }
+        activeRecStopFn = finishRecording;
+
+        recorder.onstop = function () {
+            animRunning = false;
+            try { actx.close(); } catch (_) {}
+            const blob = new Blob(chunks, { type: picked.mime || "video/webm" });
+            lastVideoBlob = blob;
+            if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
+            lastVideoUrl = URL.createObjectURL(blob);
+
+            if (videoPreviewEl) {
+                videoPreviewEl.src = lastVideoUrl;
+                videoPreviewEl.classList.remove("is-hidden");
+            }
+            if (videoDownloadLink) {
+                videoDownloadLink.href = lastVideoUrl;
+                videoDownloadLink.download = "0000hz-" + (msg.public_id || "pesan") + "." + lastVideoExt;
+            }
+            if (videoActionsEl) videoActionsEl.classList.remove("is-hidden");
+            if (videoProgressBar) videoProgressBar.style.width = "100%";
+            if (videoStatusEl) {
+                videoStatusEl.textContent = "Video siap diunduh / dibagikan (." + lastVideoExt.toUpperCase() + ")";
+            }
+            activeRecorder = null;
+            activeRecStopFn = null;
+        };
+
+        function drawFrame() {
+            if (!animRunning) return;
+            rctx.drawImage(baseSnapshot, 0, 0);
+
+            analyser.getByteFrequencyData(freqBins);
+            let sum = 0;
+            for (let i = 0; i < 16; i++) sum += freqBins[i];
+            const energy = sum / (16 * 255);
+
+            // Overlay indikator live beat wave tipis & elegan di bagian paling atas kartu
+            const bars = 24;
+            const totalW = recCanvas.width * 0.42;
+            const startX = (recCanvas.width - totalW) / 2;
+            const barW = Math.max(4, (totalW / bars) * 0.55);
+            const stepX = totalW / bars;
+            const baseY = 38;
+            rctx.save();
+            rctx.fillStyle = barColor;
+            rctx.globalAlpha = 0.55 + energy * 0.35;
+            for (let i = 0; i < bars; i++) {
+                const v = (freqBins[Math.min(freqBins.length - 1, i)] || 0) / 255;
+                const bh = Math.max(4, 4 + v * 28);
+                rctx.fillRect(startX + i * stepX, baseY - bh / 2, barW, bh);
+            }
+            rctx.restore();
+
+            const dur = recAudio.duration && Number.isFinite(recAudio.duration) ? recAudio.duration : 30;
+            const pct = Math.min(100, (recAudio.currentTime / dur) * 100);
+            if (videoProgressBar) videoProgressBar.style.width = pct.toFixed(1) + "%";
+            if (videoStatusEl) {
+                videoStatusEl.textContent = "Merekam video bersuara... " + Math.round(pct) + "%";
+            }
+
+            window.requestAnimationFrame(drawFrame);
+        }
+
+        recAudio.addEventListener("ended", finishRecording, { once: true });
+
+        try {
+            if (actx.state === "suspended") await actx.resume();
+            recorder.start(200);
+            await recAudio.play();
+            drawFrame();
+        } catch (_) {
+            finishRecording();
+            if (videoStatusEl) videoStatusEl.textContent = "Gagal memutar audio untuk rekaman video.";
+        }
+    }
+
+    if (exportVideoBtn) {
+        exportVideoBtn.addEventListener("click", function () {
+            startVideoExport();
+        });
+    }
+    if (stopVideoBtn) {
+        stopVideoBtn.addEventListener("click", function () {
+            if (activeRecStopFn) activeRecStopFn();
+        });
+    }
+    if (shareVideoBtn) {
+        shareVideoBtn.addEventListener("click", async function () {
+            if (!lastVideoBlob) return;
+            const fileName = "0000hz-" + (msg.public_id || "pesan") + "." + lastVideoExt;
+            const baseText =
+                (msg.recipient_name ? "Untuk " + msg.recipient_name + " — " : "") +
+                "Pesan di 00.00 Hz";
+            if (navigator.share && navigator.canShare) {
+                try {
+                    const file = new File([lastVideoBlob], fileName, {
+                        type: lastVideoBlob.type || "video/" + lastVideoExt,
+                    });
+                    if (navigator.canShare({ files: [file] })) {
+                        await navigator.share({
+                            title: "00.00 Hz",
+                            text: baseText,
+                            url: shareUrl,
+                            files: [file],
+                        });
+                        return;
+                    }
+                } catch (_) {}
+            }
+            if (videoDownloadLink) videoDownloadLink.click();
+        });
+    }
+
     // Render ulang gambar saat tema berubah jika panel export sedang terbuka
     document.addEventListener("zeroHzThemeChanged", function () {
         if (exportPanel && !exportPanel.classList.contains("is-hidden")) {

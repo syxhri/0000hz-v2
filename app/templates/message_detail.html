@@ -2,6 +2,29 @@
 
 {% block title %}{% if message.recipient_name %}Untuk {{ message.recipient_name }} — 00.00 Hz{% else %}Pesan Anonim — 00.00 Hz{% endif %}{% endblock %}
 
+{% block meta_description %}{% if message.is_locked %}Pesan terjadwal untuk {{ message.recipient_name or 'seseorang' }} di 00.00 Hz.{% elif message.content %}{{ message.content | truncate(155, False, '…') }}{% elif message.has_song %}{{ message.song_title }} — {{ message.song_artist }} di 00.00 Hz{% else %}Pesan anonim di 00.00 Hz{% endif %}{% endblock %}
+
+{% block og_meta %}
+    {% set og_title = ('Untuk ' ~ message.recipient_name ~ ' — 00.00 Hz') if message.recipient_name else 'Pesan Anonim — 00.00 Hz' %}
+    {% set og_desc = ('Pesan terjadwal — menunggu waktu buka.') if message.is_locked else ((message.content | truncate(155, False, '…')) if message.content else ((message.song_title ~ ' — ' ~ message.song_artist) if message.has_song else 'Lihat pesan anonim di 00.00 Hz')) %}
+    {% set og_img = '' if message.is_locked else (message.song_artwork or message.gif_url or '') %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="00.00 Hz">
+    <meta property="og:title" content="{{ og_title }}">
+    <meta property="og:description" content="{{ og_desc }}">
+    <meta property="og:url" content="{{ share_url }}">
+    {% if og_img %}
+        <meta property="og:image" content="{{ og_img }}">
+        <meta property="og:image:alt" content="{{ og_title }}">
+    {% endif %}
+    <meta name="twitter:card" content="{{ 'summary_large_image' if og_img else 'summary' }}">
+    <meta name="twitter:title" content="{{ og_title }}">
+    <meta name="twitter:description" content="{{ og_desc }}">
+    {% if og_img %}
+        <meta name="twitter:image" content="{{ og_img }}">
+    {% endif %}
+{% endblock %}
+
 {% block content %}
 <div class="detail-page-shell">
     <!-- Nav kembali -->
@@ -204,6 +227,16 @@
                 </svg>
                 <span>Export PNG</span>
             </button>
+
+            {% if not message.is_locked and message.has_song and message.song_preview_url %}
+                <button type="button" class="btn-ghost btn-sm" id="export-video-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                    </svg>
+                    <span>Export Video (Musik)</span>
+                </button>
+            {% endif %}
         </div>
 
         <!-- Panel Preview & Share PNG -->
@@ -396,6 +429,28 @@
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                     <span>Bagikan Gambar</span>
                 </button>
+            </div>
+
+            <!-- Panel Export Video Bersuara (Kartu + Wave Live + Musik Preview 30 dtk) -->
+            <div class="export-video-panel is-hidden" id="export-video-panel">
+                <div class="sandbox-head">
+                    <span class="mono-text export-ratio-label" id="export-video-status">Siap merekam video bersuara (maks 30 dtk)</span>
+                    <button type="button" class="btn-ghost btn-sm mono-text is-hidden" id="stop-video-btn">Berhenti &amp; Simpan</button>
+                </div>
+                <div class="video-progress-track">
+                    <div class="video-progress-bar" id="video-progress-bar"></div>
+                </div>
+                <video id="export-video-preview" class="export-video-preview is-hidden" controls playsinline></video>
+                <div class="export-primary-actions is-hidden" id="export-video-actions">
+                    <a id="export-video-download" class="btn-primary btn-sm" download="0000hz-{{ message.public_id }}.webm">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Unduh Video</span>
+                    </a>
+                    <button type="button" class="btn-ghost btn-sm" id="share-video-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                        <span>Bagikan Video</span>
+                    </button>
+                </div>
             </div>
 
             <p class="export-share-hint" id="export-share-status">

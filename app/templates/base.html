@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ app_name }} — {{ app_tagline }}{% endblock %}</title>
-    <meta name="description" content="00.00 Hz — arsip pesan anonim dengan lagu pilihan dan opsi jadwal buka.">
+    <meta name="description" content="{% block meta_description %}00.00 Hz — arsip pesan anonim dengan lagu pilihan dan opsi jadwal buka.{% endblock %}">
+    {% block og_meta %}{% endblock %}
     <link rel="icon" id="dynamic-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0c0e'/%3E%3Cpath d='M5 18c4-9 7-9 11 0s7 9 11 0' fill='none' stroke='%23f5f5f7' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
     <script>
         (function () {
