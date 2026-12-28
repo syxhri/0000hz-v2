@@ -195,7 +195,7 @@
                             <a href="{{ url_for('main.view_message', public_id=rmsg.public_id) }}" class="marquee-mini-recipient">
                                 {{ rmsg.recipient_name if rmsg.recipient_name else "Tanpa Nama" }}
                             </a>
-                            <div class="marquee-mini-secret is-concealed" data-secret-for="{{ rmsg.public_id }}">
+                            <div class="marquee-mini-secret {% if rmsg.is_concealed %}is-concealed{% endif %}" data-secret-for="{{ rmsg.public_id }}">
                                 <p class="marquee-mini-text">
                                     {% if rmsg.is_locked %}
                                         Pesan terjadwal — menunggu waktu buka

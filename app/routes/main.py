@@ -198,6 +198,7 @@ def send_message():
         gif_title = ""
 
     allow_replies = request.form.get("allow_replies") == "on"
+    is_concealed = request.form.get("is_concealed") == "on"
     enable_capsule = request.form.get("enable_capsule") == "on"
     unlock_at_raw = (request.form.get("unlock_at") or "").strip()
     tz_offset_minutes = (request.form.get("tz_offset_minutes") or "").strip()
@@ -217,6 +218,7 @@ def send_message():
         "gif_url": gif_url,
         "gif_title": gif_title,
         "allow_replies": allow_replies,
+        "is_concealed": is_concealed,
         "enable_capsule": enable_capsule,
         "unlock_at": unlock_at_raw,
         "tz_offset_minutes": tz_offset_minutes,
@@ -302,6 +304,7 @@ def send_message():
         sender_language=sender_meta["sender_language"],
         sender_fingerprint=sender_meta["sender_fingerprint"],
         allow_replies=allow_replies,
+        is_concealed=is_concealed,
         reply_token=reply_token,
         unlock_at=unlock_at_utc,
     )

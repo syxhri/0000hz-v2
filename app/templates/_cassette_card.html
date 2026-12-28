@@ -58,8 +58,8 @@
             </div>
         </div>
     {% else %}
-        <!-- Isi pesan, GIF, dan lagu disembunyikan default sampai tombol mata (toggle view) diklik -->
-        <div class="card-secret-wrap is-concealed" data-secret-for="{{ msg.public_id }}">
+        <!-- Isi pesan, GIF, dan lagu hanya diburamkan jika disembunyikan oleh pengirim -->
+        <div class="card-secret-wrap {% if msg.is_concealed %}is-concealed{% endif %}" data-secret-for="{{ msg.public_id }}">
             <div class="card-secret-content">
                 <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}" class="card-main-link">
                     {% if msg.content %}
@@ -138,7 +138,7 @@
                 <button type="button"
                         class="eye-toggle-btn mono-text"
                         data-toggle-view="{{ msg.public_id }}"
-                        aria-pressed="false"
+                        aria-pressed="{{ 'false' if msg.is_concealed else 'true' }}"
                         aria-label="Tampilkan atau sembunyikan isi pesan"
                         title="Lihat / Sembunyikan isi pesan & lagu">
                     <!-- Custom 00.00 Hz Signal Eye SVG -->

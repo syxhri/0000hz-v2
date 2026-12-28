@@ -176,6 +176,9 @@ def _create_tables(cursor) -> None:
     cursor.execute(
         "ALTER TABLE messages ADD COLUMN IF NOT EXISTS song_explicit SMALLINT NOT NULL DEFAULT 0"
     )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_concealed SMALLINT NOT NULL DEFAULT 0"
+    )
 
     # Tabel balasan anonim per frekuensi
     cursor.execute(
@@ -476,6 +479,7 @@ def serialize_message_for_public(
         "is_locked": is_locked,
         "is_capsule": unlock_at is not None,
         "allow_replies": bool(row.get("allow_replies")),
+        "is_concealed": bool(row.get("is_concealed")),
         "views_count": int(row.get("views_count") or 0),
         "replies_count": int(row.get("replies_count") or 0),
         "created_at_display": format_wita_display(row.get("created_at")),
@@ -556,7 +560,7 @@ def list_public_messages(
                song_artwork, song_preview_url, song_apple_url,
                song_explicit,
                gif_url, gif_title,
-               allow_replies, views_count,
+               allow_replies, is_concealed, views_count,
                (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                unlock_at, created_at
         FROM messages
@@ -677,7 +681,7 @@ def get_public_message_by_id(message_id: int) -> dict | None:
                        song_artwork, song_preview_url, song_apple_url,
                        song_explicit,
                        gif_url, gif_title,
-                       allow_replies, views_count,
+                       allow_replies, is_concealed, views_count,
                        (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                        unlock_at, created_at
                 FROM messages
@@ -711,7 +715,7 @@ def get_public_message_by_public_id(public_id: str) -> dict | None:
                        song_artwork, song_preview_url, song_apple_url,
                        song_explicit,
                        gif_url, gif_title,
-                       allow_replies, views_count,
+                       allow_replies, is_concealed, views_count,
                        (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                        unlock_at, created_at
                 FROM messages
@@ -748,6 +752,7 @@ def create_message(
     sender_language: str = "",
     sender_fingerprint: str = "",
     allow_replies: bool = False,
+    is_concealed: bool = False,
     reply_token: str = "",
     unlock_at,
 ) -> str:
@@ -768,9 +773,9 @@ def create_message(
                             gif_url, gif_title,
                             sender_ip, sender_user_agent, sender_browser,
                             sender_language, sender_fingerprint,
-                            allow_replies, reply_token,
+                            allow_replies, is_concealed, reply_token,
                             unlock_at, created_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             public_id,
@@ -792,6 +797,7 @@ def create_message(
                             (sender_language or "").strip()[:80],
                             (sender_fingerprint or "").strip()[:64],
                             1 if allow_replies else 0,
+                            1 if is_concealed else 0,
                             (reply_token or "").strip()[:64],
                             unlock_at,
                             now_utc_naive(),
@@ -845,7 +851,7 @@ def list_all_messages_for_admin(
         SELECT id, public_id, recipient_name, content, category,
                song_title, song_artist, unlock_at,
                is_hidden, created_at,
-               allow_replies, views_count,
+               allow_replies, is_concealed, views_count,
                (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                sender_ip, sender_user_agent, sender_browser,
                sender_language, sender_fingerprint

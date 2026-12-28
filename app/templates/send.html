@@ -207,6 +207,18 @@
             </span>
         </label>
 
+        <label class="capsule-toggle reply-mode-toggle">
+            <input type="checkbox"
+                   id="is_concealed"
+                   name="is_concealed"
+                   {% if form_data.get('is_concealed') %}checked{% endif %}>
+            <span class="toggle-switch" aria-hidden="true"></span>
+            <span class="toggle-copy">
+                <strong>Sembunyikan isi di beranda</strong>
+                <span>Isi pesan dan lagu diburamkan di beranda sampai dibuka.</span>
+            </span>
+        </label>
+
         <label class="capsule-toggle">
             <input type="checkbox"
                    id="enable_capsule"
