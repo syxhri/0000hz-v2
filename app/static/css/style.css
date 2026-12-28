@@ -5103,18 +5103,22 @@ html[data-theme="light"] .reply-item-text {
     color: var(--silver);
 }
 
-/* Natural-height 2-column grid on desktop: keeps strict left-to-right order without stretching cards */
-@media (min-width: 860px) {
-    .cassette-grid {
-        display: grid !important;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1.5rem;
-        align-items: start;
-        column-count: auto;
-    }
+/* True tight 2-column masonry (built in app.js with left-to-right order, zero blank gaps) */
+.cassette-grid.is-masonry-ready {
+    display: flex !important;
+    align-items: flex-start;
+    gap: 1.5rem;
+}
 
-    .cassette-grid > .cassette-card {
-        margin-bottom: 0;
-        width: 100%;
-    }
+.masonry-col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.cassette-grid.is-masonry-ready .cassette-card {
+    width: 100%;
+    margin: 0;
 }

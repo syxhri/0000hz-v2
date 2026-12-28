@@ -1466,5 +1466,44 @@
         replyTextarea.addEventListener("input", syncReplyCounter);
     }
 
+    // =========================================================================
+    // 10. Tight 2-Column Masonry Grid (Urut Kiri→Kanan & Rapat ke Atas Tanpa Gap)
+    // =========================================================================
+    const feedGrid = document.querySelector(".cassette-grid");
+    if (feedGrid) {
+        const originalCards = Array.from(feedGrid.querySelectorAll(":scope > .cassette-card"));
+        let currentCols = 0;
+
+        function layoutMasonry() {
+            const wantCols = window.innerWidth >= 860 ? 2 : 1;
+            if (wantCols === currentCols) return;
+            currentCols = wantCols;
+
+            feedGrid.replaceChildren();
+            if (wantCols === 1) {
+                feedGrid.classList.remove("is-masonry-ready");
+                originalCards.forEach(function (card) {
+                    feedGrid.appendChild(card);
+                });
+                return;
+            }
+
+            const cols = [document.createElement("div"), document.createElement("div")];
+            cols[0].className = "masonry-col";
+            cols[1].className = "masonry-col";
+            feedGrid.classList.add("is-masonry-ready");
+            feedGrid.appendChild(cols[0]);
+            feedGrid.appendChild(cols[1]);
+
+            // Urut kiri-kanan (0, 1, 0, 1...) agar kartu terbaru tetap di atas & kartu bawah mentok ke atas tanpa gap
+            originalCards.forEach(function (card, idx) {
+                cols[idx % 2].appendChild(card);
+            });
+        }
+
+        layoutMasonry();
+        window.addEventListener("resize", layoutMasonry, { passive: true });
+    }
+
     syncGlobalAudioIndicators();
 })();
