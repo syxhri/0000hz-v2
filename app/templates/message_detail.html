@@ -67,8 +67,8 @@
                     <span class="category-stamp">{{ message.category_label }}</span>
                 {% endif %}
             </div>
-            <span class="detail-created-label" data-local-time="{{ message.created_at_iso }}">
-                {{ message.created_at_display }}
+            <span class="detail-created-label">
+                {% if not message.is_locked %}{{ message.views_count }} views · {% endif %}<span data-local-time="{{ message.created_at_iso }}">{{ message.created_at_display }}</span>
             </span>
         </div>
 

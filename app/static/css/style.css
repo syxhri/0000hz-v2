@@ -5103,19 +5103,18 @@ html[data-theme="light"] .reply-item-text {
     color: var(--silver);
 }
 
-/* Natural Masonry Grid on desktop so cards keep their own height */
+/* Natural-height 2-column grid on desktop: keeps strict left-to-right order without stretching cards */
 @media (min-width: 860px) {
     .cassette-grid {
-        display: block !important;
-        column-count: 2;
-        column-gap: 1.5rem;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.5rem;
+        align-items: start;
+        column-count: auto;
     }
 
     .cassette-grid > .cassette-card {
-        break-inside: avoid;
-        -webkit-column-break-inside: avoid;
-        page-break-inside: avoid;
-        margin-bottom: 1.5rem;
+        margin-bottom: 0;
         width: 100%;
     }
 }

@@ -82,10 +82,17 @@ def index():
 
 @main_bp.route("/p/<string:public_id>")
 def view_message(public_id: str):
-    """Halaman khusus untuk membuka detail satu pesan secara langsung + form balasan anonim (NGL)."""
+    """Halaman khusus untuk membuka detail satu pesan secara langsung (ikut menghitung views dengan cooldown 3 menit)."""
     message = get_public_message_by_public_id(public_id)
     if not message:
         abort(404)
+
+    if not message.get("is_locked"):
+        meta = extract_sender_metadata(request)
+        viewer_key = meta["sender_fingerprint"] or (session.get("replier_token") or "")
+        view_res = register_message_view(message["public_id"], viewer_key, cooldown_seconds=180)
+        if view_res is not None:
+            message["views_count"] = view_res[0]
 
     replier_token = session.get("replier_token") or ""
     my_replies = (
