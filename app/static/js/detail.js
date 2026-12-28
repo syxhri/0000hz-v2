@@ -95,7 +95,8 @@
             const kick = api ? api.kick || 0 : 0;
             const bass = api ? api.bass : 0;
             const midFreq = api ? api.mid : 0;
-            const waveStyle = document.documentElement.getAttribute("data-wave-style") || "hair";
+            const td = api ? api.timeData : null;
+            const waveStyle = document.documentElement.getAttribute("data-wave-style") || "silk";
 
             if (waveStateEl && waveAudioEl) {
                 if (playing) {
@@ -157,26 +158,22 @@
                         env;
 
                     let targetY = mid + baseSpread + flow * waveAmp;
-                    if (waveStyle === "ripple") {
+                    if (waveStyle === "line" && td && playing) {
+                        const idx = Math.min(td.length - 1, Math.floor(t * (td.length - 1)));
+                        const raw = (td[idx] - 128) / 128;
+                        targetY = mid + raw * h * 1.3 * env * (0.85 + kick * 0.4) + norm * 8;
+                    } else if (waveStyle === "pulse") {
                         const dist = Math.abs(t - 0.5);
                         targetY =
                             mid +
-                            baseSpread * 0.55 +
-                            Math.sin(dist * 16 - phase * 2.4 + strandPhase) *
+                            Math.sin(dist * 14 - phase * 2.2 + strandPhase) *
                                 waveAmp *
-                                (1 - dist * 0.65);
-                    } else if (waveStyle === "ribbon") {
+                                (1 - dist * 0.55);
+                    } else if (waveStyle === "wave") {
                         targetY =
                             mid +
-                            norm * h * 0.14 * env +
-                            Math.cos(t * Math.PI * 2.1 + phase * 1.1 + s * 0.35) * waveAmp;
-                    } else if (waveStyle === "mist") {
-                        targetY =
-                            mid +
-                            norm * h * 0.42 * env +
-                            Math.sin(t * Math.PI * 1.2 + phase * 0.75 + strandPhase) *
-                                waveAmp *
-                                0.58;
+                            norm * h * 0.12 * env +
+                            Math.cos(t * Math.PI * 2.0 + phase * 1.15 + s * 0.45) * waveAmp;
                     }
 
                     const clamped = Math.max(h * 0.06, Math.min(h * 0.94, targetY));
@@ -706,19 +703,18 @@
             await renderMessagePng();
         }
         const fileName = "0000hz-" + (msg.public_id || "pesan") + ".png";
-        const caption =
+        const baseText =
             (msg.recipient_name ? "Untuk " + msg.recipient_name + " — " : "") +
-            "Pesan di 00.00 Hz: " +
-            shareUrl;
+            "Pesan di 00.00 Hz";
 
-        // Coba Web Share API dengan lampiran file gambar PNG
+        // Coba Web Share API dengan lampiran file gambar PNG (jangan duplikasi shareUrl di dalam text!)
         if (lastBlob && navigator.share && navigator.canShare) {
             try {
                 const file = new File([lastBlob], fileName, { type: "image/png" });
                 if (navigator.canShare({ files: [file] })) {
                     await navigator.share({
                         title: "00.00 Hz",
-                        text: caption,
+                        text: baseText,
                         url: shareUrl,
                         files: [file],
                     });
@@ -730,22 +726,19 @@
             }
         }
 
-        // Fallback per platform
-        const encodedText = encodeURIComponent(caption);
+        // Fallback per platform (hanya satu link!)
+        const encodedWa = encodeURIComponent(baseText + "\n" + shareUrl);
         const encodedUrl = encodeURIComponent(shareUrl);
 
         if (platformHint === "whatsapp") {
-            window.open("https://wa.me/?text=" + encodedText, "_blank", "noopener,noreferrer");
+            window.open("https://wa.me/?text=" + encodedWa, "_blank", "noopener,noreferrer");
             setShareStatus("Tautan dibuka di WhatsApp. Unduh PNG jika ingin melampirkan gambar.");
             return true;
         }
         if (platformHint === "x") {
             window.open(
                 "https://twitter.com/intent/tweet?text=" +
-                    encodeURIComponent(
-                        (msg.recipient_name ? "Untuk " + msg.recipient_name + " — " : "") +
-                            "Pesan di 00.00 Hz"
-                    ) +
+                    encodeURIComponent(baseText) +
                     "&url=" +
                     encodedUrl,
                 "_blank",

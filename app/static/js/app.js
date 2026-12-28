@@ -27,13 +27,14 @@
     // State global beat yang dapat dibaca halaman detail (/p/<public_id>)
     const beatState = {
         energy: 0,
+        rms: 0,
         beat: 0,
         kick: 0,
         bass: 0,
         mid: 0,
         high: 0,
         hasSignal: false,
-        freqData: null,
+        timeData: null,
     };
     window.ZeroHzBeat = beatState;
 
@@ -68,8 +69,8 @@
     }
 
     function syncFxChips() {
-        const curFx = rootEl.getAttribute("data-fx-mode") || "ambient";
-        const curWave = rootEl.getAttribute("data-wave-style") || "hair";
+        const curFx = rootEl.getAttribute("data-fx-mode") || "aura";
+        const curWave = rootEl.getAttribute("data-wave-style") || "silk";
         document.querySelectorAll("[data-set-fx]").forEach(function (btn) {
             btn.classList.toggle("is-active", btn.getAttribute("data-set-fx") === curFx);
         });
@@ -137,9 +138,9 @@
 
     function triggerShockwave(strength) {
         if (!shockwaveLayer || reduceMotion) return;
-        const mode = rootEl.getAttribute("data-fx-mode") || "ambient";
-        if (mode !== "pulse" && mode !== "vivid") return;
-        if (shockwaveLayer.children.length >= 4) {
+        const mode = rootEl.getAttribute("data-fx-mode") || "aura";
+        if (mode !== "beat") return;
+        if (shockwaveLayer.children.length >= 3) {
             shockwaveLayer.removeChild(shockwaveLayer.firstChild);
         }
         const ring = document.createElement("span");
@@ -157,6 +158,7 @@
     let compressor = null;
     let mediaSource = null;
     let freqData = null;
+    let timeData = null;
     let webAudioReady = false;
 
     function ensureWebAudio() {
@@ -172,8 +174,8 @@
         try {
             audioCtx = new AudioCtx();
             analyser = audioCtx.createAnalyser();
-            analyser.fftSize = 512;
-            analyser.smoothingTimeConstant = 0.28;
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.2;
 
             // Gain Boost + Compressor lembut agar preview lagu jauh lebih keras & jernih tanpa pecah
             gainNode = audioCtx.createGain();
@@ -193,6 +195,7 @@
             compressor.connect(audioCtx.destination);
 
             freqData = new Uint8Array(analyser.frequencyBinCount);
+            timeData = new Uint8Array(analyser.fftSize);
             webAudioReady = true;
 
             if (audioCtx.state === "suspended") {
@@ -471,8 +474,8 @@
 
     function readLiveAudioMetrics() {
         if (audioState !== "playing") {
-            beatPulse *= 0.82;
-            kickImpulse *= 0.78;
+            beatPulse *= 0.8;
+            kickImpulse *= 0.74;
             smoothBass *= 0.84;
             smoothMid *= 0.84;
             smoothHigh *= 0.84;
@@ -480,49 +483,57 @@
             prevBass = 0;
             silentFrames = 0;
             beatState.energy = smoothOverall;
+            beatState.rms = smoothOverall;
             beatState.beat = beatPulse;
             beatState.kick = kickImpulse;
             beatState.bass = smoothBass;
             beatState.mid = smoothMid;
             beatState.high = smoothHigh;
             beatState.hasSignal = false;
+            beatState.timeData = null;
             return beatState;
         }
 
+        let rawRms = 0;
         let rawBass = 0;
         let rawMid = 0;
         let rawHigh = 0;
         let rawOverall = 0;
         let analyserAlive = false;
 
-        if (webAudioReady && analyser && freqData) {
+        if (webAudioReady && analyser && freqData && timeData) {
+            analyser.getByteTimeDomainData(timeData);
             analyser.getByteFrequencyData(freqData);
-            let sumAll = 0;
-            for (let i = 0; i < 64; i++) sumAll += freqData[i];
-            if (sumAll > 40) {
+
+            // True RMS loudness dari time-domain waveform (paling akurat mengikuti beat di semua genre!)
+            let sq = 0;
+            for (let i = 0; i < timeData.length; i++) {
+                const n = (timeData[i] - 128) / 128;
+                sq += n * n;
+            }
+            rawRms = Math.min(1, Math.sqrt(sq / timeData.length) * 3.1);
+
+            let bassSum = 0;
+            let bassPeak = 0;
+            for (let i = 0; i <= 3; i++) {
+                const v = freqData[i] / 255;
+                bassSum += v;
+                if (v > bassPeak) bassPeak = v;
+            }
+            if (rawRms > 0.02 || bassPeak > 0.06) {
                 analyserAlive = true;
                 silentFrames = 0;
-                // Sub-bass & kick drum: bin 0-4 (~0-340 Hz)
-                let bassPeak = 0;
-                let bassSum = 0;
-                for (let i = 0; i <= 4; i++) {
-                    const v = freqData[i] / 255;
-                    bassSum += v;
-                    if (v > bassPeak) bassPeak = v;
-                }
-                rawBass = Math.min(1, (bassSum / 5) * 0.5 + bassPeak * 0.65);
+                rawBass = Math.min(1, (bassSum / 4) * 0.45 + bassPeak * 0.65);
 
-                // Mid / snare / vocal: bin 5-22
                 let midSum = 0;
-                for (let i = 5; i <= 22; i++) midSum += freqData[i];
-                rawMid = Math.min(1, (midSum / (18 * 255)) * 1.18);
+                for (let i = 4; i <= 16; i++) midSum += freqData[i];
+                rawMid = Math.min(1, (midSum / (13 * 255)) * 1.25);
 
-                // High / hi-hat: bin 23-64
                 let highSum = 0;
-                for (let i = 23; i <= 64; i++) highSum += freqData[i];
-                rawHigh = Math.min(1, (highSum / (42 * 255)) * 1.35);
+                for (let i = 17; i <= 42; i++) highSum += freqData[i];
+                rawHigh = Math.min(1, (highSum / (26 * 255)) * 1.4);
 
-                rawOverall = Math.min(1, rawBass * 0.62 + rawMid * 0.28 + rawHigh * 0.14);
+                rawOverall = Math.min(1, rawRms * 0.55 + rawBass * 0.45);
             } else {
                 silentFrames += 1;
             }
@@ -530,51 +541,51 @@
             silentFrames += 1;
         }
 
-        // Fallback beat lembut hanya jika browser memblokir bacaan FFT (CORS / codec)
-        if (!analyserAlive && silentFrames > 18) {
+        if (!analyserAlive && silentFrames > 20) {
             const t = audio.currentTime || performance.now() * 0.001;
             const pulseWave = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2.0)), 6);
-            rawBass = 0.2 + pulseWave * 0.65;
-            rawMid = 0.22 + Math.abs(Math.sin(t * 3.1)) * 0.35;
-            rawHigh = 0.18 + Math.abs(Math.cos(t * 5.2)) * 0.25;
-            rawOverall = Math.min(1, rawBass * 0.6 + rawMid * 0.3 + rawHigh * 0.15);
+            rawRms = 0.25 + pulseWave * 0.55;
+            rawBass = 0.22 + pulseWave * 0.65;
+            rawMid = 0.2 + Math.abs(Math.sin(t * 3.1)) * 0.35;
+            rawHigh = 0.16 + Math.abs(Math.cos(t * 5.2)) * 0.25;
+            rawOverall = Math.min(1, rawRms * 0.6 + rawBass * 0.4);
         }
 
-        // Smoothing minimal agar respons wave & efek web benar-benar nempel sama beat!
-        smoothBass = smoothAsym(smoothBass, rawBass, 0.85, 0.24);
-        smoothMid = smoothAsym(smoothMid, rawMid, 0.72, 0.22);
-        smoothHigh = smoothAsym(smoothHigh, rawHigh, 0.65, 0.22);
-        smoothOverall = smoothAsym(smoothOverall, rawOverall, 0.78, 0.22);
+        // Attack hampir instan agar visual tepat di beat, decay halus agar tidak patah
+        smoothBass = smoothAsym(smoothBass, rawBass, 0.92, 0.24);
+        smoothMid = smoothAsym(smoothMid, rawMid, 0.78, 0.22);
+        smoothHigh = smoothAsym(smoothHigh, rawHigh, 0.7, 0.22);
+        smoothOverall = smoothAsym(smoothOverall, rawOverall, 0.88, 0.22);
 
         const nowMs = performance.now();
-        const bassFlux = Math.max(0, rawBass - prevBass);
-        prevBass = rawBass;
-        rollingBass = rollingBass * 0.88 + rawBass * 0.12;
+        const combinedEnergy = rawBass * 0.65 + rawRms * 0.35;
+        const flux = Math.max(0, combinedEnergy - prevBass);
+        prevBass = combinedEnergy;
+        rollingBass = rollingBass * 0.86 + combinedEnergy * 0.14;
 
-        // Kick detector presisi: tangkap lonjakan bass langsung
         const isKick =
-            nowMs - lastBeatTime > 170 &&
-            rawBass > 0.22 &&
-            (bassFlux > 0.065 || rawBass > rollingBass * 1.16);
+            nowMs - lastBeatTime > 180 &&
+            combinedEnergy > 0.24 &&
+            (flux > 0.06 || combinedEnergy > rollingBass * 1.15);
 
         if (isKick) {
-            const strength = Math.min(1, 0.5 + bassFlux * 4.2 + (rawBass - rollingBass) * 2.4);
+            const strength = Math.min(1, 0.55 + flux * 4.5 + (combinedEnergy - rollingBass) * 2.2);
             beatPulse = Math.max(beatPulse, strength);
             kickImpulse = 1.0;
             lastBeatTime = nowMs;
-            if (nowMs - lastRingTime > 210) {
+            if (nowMs - lastRingTime > 220) {
                 triggerShockwave(strength);
                 lastRingTime = nowMs;
             }
         } else {
-            beatPulse *= 0.83;
+            beatPulse *= 0.82;
             kickImpulse *= 0.72;
         }
 
         const hasSignal = rawOverall > 0.015 || smoothOverall > 0.015;
 
         if (hasSignal) {
-            const headerBins = [1, 3, 7, 15, 28];
+            const headerBins = [1, 3, 6, 12, 24];
             for (let i = 0; i < headerEqSpans.length; i++) {
                 const v = analyserAlive
                     ? (freqData[headerBins[i]] || 0) / 255
@@ -585,7 +596,7 @@
             }
 
             if (modalEqSpans.length && detailPageCard && detailPageCard.classList.contains("is-playing")) {
-                const modalBins = [1, 2, 5, 9, 16, 28];
+                const modalBins = [1, 2, 4, 8, 14, 24];
                 for (let i = 0; i < modalEqSpans.length; i++) {
                     const v = analyserAlive
                         ? (freqData[modalBins[i]] || 0) / 255
@@ -596,7 +607,7 @@
                 }
             }
 
-            rootEl.style.setProperty("--beat-energy", Math.min(1, smoothOverall * 1.35).toFixed(3));
+            rootEl.style.setProperty("--beat-energy", Math.min(1, smoothOverall * 1.3).toFixed(3));
             rootEl.style.setProperty("--beat-pulse", Math.min(1, beatPulse).toFixed(3));
             rootEl.style.setProperty("--beat-kick", Math.min(1, kickImpulse).toFixed(3));
         } else {
@@ -606,13 +617,14 @@
         }
 
         beatState.energy = smoothOverall;
+        beatState.rms = rawRms;
         beatState.beat = beatPulse;
         beatState.kick = kickImpulse;
         beatState.bass = smoothBass;
         beatState.mid = smoothMid;
         beatState.high = smoothHigh;
         beatState.hasSignal = hasSignal;
-        beatState.freqData = analyserAlive ? freqData : null;
+        beatState.timeData = analyserAlive ? timeData : null;
         return beatState;
     }
 
@@ -692,7 +704,7 @@
             const mid = h / 2;
             const light = isLightTheme();
             const rgb = light ? "18, 18, 22" : "255, 255, 255";
-            const style = rootEl.getAttribute("data-wave-style") || "hair";
+            const style = rootEl.getAttribute("data-wave-style") || "silk";
 
             ctx.clearRect(0, 0, w, h);
 
@@ -703,136 +715,126 @@
             pointerEnergy += (tgtPointer - pointerEnergy) * (tgtPointer > pointerEnergy ? 0.1 : 0.06);
             smoothPointerX += (pointerX - smoothPointerX) * 0.12;
 
-            // Aura lembut di pusat saat musik berdetak
-            if (metrics.hasSignal && metrics.beat > 0.05) {
-                const rx = w * (0.28 + metrics.beat * 0.16);
-                const ry = h * 0.48;
-                ctx.save();
-                ctx.translate(w * 0.5, mid);
-                ctx.scale(1, ry / rx);
-                const bHalo = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-                const haloOpacity = (light ? 0.07 : 0.14) * metrics.beat;
-                bHalo.addColorStop(0, "rgba(" + rgb + ", " + haloOpacity.toFixed(3) + ")");
-                bHalo.addColorStop(1, "rgba(" + rgb + ", 0)");
-                ctx.fillStyle = bHalo;
-                ctx.beginPath();
-                ctx.arc(0, 0, rx, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            const targetAmp =
-                (audioState === "playing"
-                    ? metrics.hasSignal
-                        ? 0.34 + metrics.bass * 0.95 + metrics.kick * 0.72
-                        : 0.65
+            const ampBoost =
+                audioState === "playing"
+                    ? 0.35 + metrics.energy * 1.05 + metrics.kick * 0.85
                     : audioState === "paused"
-                    ? 0.22
-                    : 0.46) +
-                pointerEnergy * 0.16;
-
-            const targetSpeed =
-                (audioState === "playing"
-                    ? 0.016 + metrics.energy * 0.038 + metrics.kick * 0.042
+                    ? 0.2
+                    : 0.42 + pointerEnergy * 0.18;
+            currentAmp += (ampBoost - currentAmp) * (ampBoost > currentAmp ? 0.72 : 0.18);
+            currentSpeed =
+                audioState === "playing"
+                    ? 0.018 + metrics.energy * 0.045 + metrics.kick * 0.03
                     : audioState === "paused"
                     ? 0.004
-                    : 0.011) +
-                pointerEnergy * 0.007;
+                    : 0.012;
 
-            // Attack instan saat beat masuk, release lembut agar tetap seperti rambut sutra
-            currentAmp += (targetAmp - currentAmp) * (targetAmp > currentAmp ? 0.68 : 0.18);
-            currentSpeed += (targetSpeed - currentSpeed) * 0.28;
-
-            const activeStrands = style === "ribbon" ? 4 : style === "mist" ? 6 : STRAND_COUNT;
-
-            for (let s = 0; s < activeStrands; s++) {
-                const norm = activeStrands === 1 ? 0 : s / (activeStrands - 1) - 0.5;
-                const state = strands[s];
+            // Mode 1: PULSE (Breathing Orb & Concentric Beat Rings)
+            if (style === "pulse") {
+                const baseR = Math.min(w, h) * 0.2;
+                const liveR = baseR + metrics.energy * baseR * 1.05 + metrics.kick * baseR * 0.5;
+                for (let r = 3; r >= 0; r--) {
+                    const rr = liveR + r * (14 + metrics.kick * 12) + Math.sin(phase * 1.4 + r) * 3;
+                    const op = (0.55 - r * 0.12) * (light ? 0.85 : 1);
+                    ctx.beginPath();
+                    ctx.arc(w / 2, mid, Math.max(6, rr), 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(" + rgb + ", " + Math.max(0.06, op).toFixed(3) + ")";
+                    ctx.lineWidth = r === 0 ? 1.8 + metrics.kick : 0.9;
+                    ctx.stroke();
+                }
+                const orbGrad = ctx.createRadialGradient(w / 2, mid, 2, w / 2, mid, liveR);
+                orbGrad.addColorStop(0, "rgba(" + rgb + ", " + (0.28 + metrics.kick * 0.25).toFixed(3) + ")");
+                orbGrad.addColorStop(1, "rgba(" + rgb + ", 0)");
+                ctx.fillStyle = orbGrad;
+                ctx.beginPath();
+                ctx.arc(w / 2, mid, liveR, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // Mode 2: LINE (Single Calligraphic Waveform Curve from live time-domain audio)
+            else if (style === "line") {
                 const pts = [];
-
-                // Frekuensi sangat rendah & harmonik lembut agar menyerupai helai rambut yang melambai
-                const baseFreq = style === "ripple" ? 2.4 : style === "mist" ? 1.15 : 1.45 + s * 0.11;
-                const speedMult = 0.72 + (s % 4) * 0.14;
-                const phaseShift = s * 0.34;
-                const spreadY = norm * (style === "mist" ? h * 0.34 : h * 0.14);
-
+                const td = metrics.timeData;
                 for (let i = 0; i < POINTS; i++) {
                     const t = i / (POINTS - 1);
-                    const x = t * w;
-                    const env = Math.pow(Math.sin(t * Math.PI), 1.45);
-
-                    const distToPointer = Math.abs(t - smoothPointerX);
-                    const pGlow =
-                        pointerEnergy > 0.005
-                            ? Math.exp(-Math.pow(distToPointer * 3.8, 2)) * pointerEnergy
-                            : 0;
-
-                    let waveVal;
-                    if (style === "ripple") {
-                        const dist = Math.abs(t - 0.5);
-                        waveVal =
-                            Math.sin(dist * 12 - phase * (1.5 + speedMult) + phaseShift) *
-                            (1 - dist * 0.55);
-                    } else if (style === "ribbon") {
-                        waveVal =
-                            Math.sin(t * Math.PI * 1.9 + phase * speedMult + phaseShift) * 0.72 +
-                            Math.cos(t * Math.PI * 0.95 - phase * 0.65 + phaseShift) * 0.28;
+                    const env = Math.pow(Math.sin(t * Math.PI), 1.3);
+                    let yOff;
+                    if (td && audioState === "playing") {
+                        const idx = Math.min(td.length - 1, Math.floor(t * (td.length - 1)));
+                        const raw = (td[idx] - 128) / 128;
+                        yOff = raw * h * 1.45 * env * (0.85 + metrics.kick * 0.45);
                     } else {
-                        // Silk hair: gelombang panjang, lentur, saling menyilang lembut
-                        waveVal =
-                            Math.sin(t * Math.PI * baseFreq + phase * speedMult + phaseShift) * 0.62 +
-                            Math.sin(
-                                t * Math.PI * (baseFreq * 0.62) -
-                                    phase * (speedMult * 0.72) +
-                                    phaseShift * 1.3
-                            ) *
-                                0.38;
+                        yOff = Math.sin(t * Math.PI * 2.2 + phase * 1.4) * h * 0.16 * env * currentAmp;
                     }
-
-                    const sway =
-                        (waveVal * currentAmp * (1 + pGlow * 0.7) * (h * 0.36) + spreadY) * env;
-                    const maxAmp = h * 0.46;
-                    const targetY = maxAmp * Math.tanh(sway / maxAmp);
-
-                    // Easing responsif terhadap beat agar lonjakan pas, tetap melengkung halus seperti sutra
-                    const ease = metrics.hasSignal
-                        ? Math.abs(targetY) > Math.abs(state[i])
-                            ? 0.55 + metrics.kick * 0.3
-                            : 0.18
-                        : 0.09;
-                    state[i] += (targetY - state[i]) * ease;
-                    pts.push({ x: x, y: mid + state[i] });
+                    strands[0][i] += (yOff - strands[0][i]) * 0.68;
+                    pts.push({ x: t * w, y: mid + Math.max(-h * 0.44, Math.min(h * 0.44, strands[0][i])) });
                 }
-
-                const centerDist = Math.abs(norm) * 2;
-                const baseAlpha = (1 - centerDist * 0.72) * (style === "ribbon" ? 0.55 : 0.48);
-                const alpha =
-                    Math.min(0.95, baseAlpha + metrics.beat * 0.24 + pointerEnergy * 0.1) *
-                    (light ? 0.88 : 1);
-                const lineW =
-                    s === Math.floor(activeStrands / 2)
-                        ? 1.5 + metrics.beat * 0.75
-                        : style === "hair"
-                        ? 0.65 + (1 - centerDist) * 0.55
-                        : 1.0 + (1 - centerDist) * 0.6;
-
                 ctx.save();
                 traceSmoothSpline(pts);
                 ctx.lineCap = "round";
                 ctx.lineJoin = "round";
-                ctx.strokeStyle = "rgba(" + rgb + ", " + alpha.toFixed(3) + ")";
-                ctx.lineWidth = lineW;
-
-                if (
-                    !light &&
-                    s === Math.floor(activeStrands / 2) &&
-                    (metrics.beat > 0.15 || pointerEnergy > 0.1)
-                ) {
+                ctx.strokeStyle = "rgba(" + rgb + ", " + (light ? "0.88" : "0.94") + ")";
+                ctx.lineWidth = 2.0 + metrics.kick * 1.1;
+                if (!light) {
                     ctx.shadowColor = "rgba(255, 255, 255, 0.35)";
-                    ctx.shadowBlur = 10 + metrics.beat * 14;
+                    ctx.shadowBlur = 10 + metrics.kick * 14;
                 }
                 ctx.stroke();
                 ctx.restore();
+            }
+            // Mode 3: WAVE (Layered Ocean Sine Swells) & Mode 4: SILK (Soft Flowing Hair Strands)
+            else {
+                const isOcean = style === "wave";
+                const count = isOcean ? 4 : 9;
+                for (let s = 0; s < count; s++) {
+                    const norm = count === 1 ? 0 : s / (count - 1) - 0.5;
+                    const state = strands[s];
+                    const pts = [];
+                    const freq = isOcean ? 1.6 + s * 0.35 : 1.55 + s * 0.12;
+                    const sp = isOcean ? 0.9 + s * 0.22 : 0.78 + (s % 4) * 0.16;
+
+                    for (let i = 0; i < POINTS; i++) {
+                        const t = i / (POINTS - 1);
+                        const env = Math.pow(Math.sin(t * Math.PI), isOcean ? 0.85 : 1.4);
+                        const pDist = Math.abs(t - smoothPointerX);
+                        const pBoost =
+                            pointerEnergy > 0.01 ? Math.exp(-Math.pow(pDist * 3.8, 2)) * pointerEnergy * 0.65 : 0;
+
+                        const flow =
+                            Math.sin(t * Math.PI * freq + phase * sp + s * 0.45) * 0.65 +
+                            Math.sin(t * Math.PI * (freq * 0.55) - phase * (sp * 0.7) + s * 0.8) * 0.35;
+
+                        const rawY =
+                            (flow * currentAmp * (1 + pBoost) * (h * 0.38) +
+                                norm * (isOcean ? h * 0.18 : h * 0.12)) *
+                            env;
+                        const clamped = Math.max(-h * 0.45, Math.min(h * 0.45, rawY));
+                        const ease = audioState === "playing" ? 0.62 + metrics.kick * 0.25 : 0.1;
+                        state[i] += (clamped - state[i]) * ease;
+                        pts.push({ x: t * w, y: mid + state[i] });
+                    }
+
+                    const centerDist = Math.abs(norm) * 2;
+                    const alpha =
+                        Math.min(0.95, (1 - centerDist * 0.7) * 0.56 + metrics.kick * 0.25) *
+                        (light ? 0.9 : 1);
+
+                    ctx.save();
+                    traceSmoothSpline(pts);
+                    ctx.lineCap = "round";
+                    ctx.lineJoin = "round";
+                    ctx.strokeStyle = "rgba(" + rgb + ", " + alpha.toFixed(3) + ")";
+                    ctx.lineWidth = s === Math.floor(count / 2) ? 1.65 + metrics.kick * 0.9 : 0.85 + (1 - centerDist) * 0.55;
+                    ctx.stroke();
+
+                    if (isOcean && s < 2) {
+                        ctx.lineTo(w, h);
+                        ctx.lineTo(0, h);
+                        ctx.closePath();
+                        ctx.fillStyle = "rgba(" + rgb + ", " + (0.04 + metrics.energy * 0.05).toFixed(3) + ")";
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
             }
 
             if (!reduceMotion) {
@@ -894,18 +896,66 @@
     }
 
     // =========================================================================
-    // 5. Autocomplete Pencarian Penerima & Filter Kategori Ringkas
+    // 5. Custom Styled Dropdowns & Autocomplete Pencarian Penerima
     // =========================================================================
+    function closeAllDropdowns(except) {
+        document.querySelectorAll(".custom-dropdown").forEach(function (dd) {
+            if (dd === except) return;
+            const menu = dd.querySelector(".dropdown-menu");
+            const trig = dd.querySelector(".dropdown-trigger");
+            if (menu) menu.classList.add("is-hidden");
+            if (trig) trig.setAttribute("aria-expanded", "false");
+            dd.classList.remove("is-open");
+        });
+    }
+
+    document.querySelectorAll(".custom-dropdown").forEach(function (dd) {
+        const trigger = dd.querySelector(".dropdown-trigger");
+        const menu = dd.querySelector(".dropdown-menu");
+        const valueEl = dd.querySelector(".dropdown-value");
+        const hiddenInput = dd.querySelector("input[type='hidden']");
+        const autoSubmit = dd.getAttribute("data-auto-submit") === "true";
+
+        if (!trigger || !menu || !hiddenInput) return;
+
+        trigger.addEventListener("click", function (e) {
+            e.stopPropagation();
+            const isOpen = !menu.classList.contains("is-hidden");
+            closeAllDropdowns(dd);
+            menu.classList.toggle("is-hidden", isOpen);
+            trigger.setAttribute("aria-expanded", String(!isOpen));
+            dd.classList.toggle("is-open", !isOpen);
+        });
+
+        menu.querySelectorAll(".dropdown-option").forEach(function (opt) {
+            opt.addEventListener("click", function () {
+                const val = opt.getAttribute("data-value") || "";
+                const label =
+                    opt.getAttribute("data-label") || opt.textContent.replace(/\s+/g, " ").trim();
+                hiddenInput.value = val;
+                if (valueEl) valueEl.textContent = label;
+                menu.querySelectorAll(".dropdown-option").forEach(function (o) {
+                    o.classList.toggle("is-selected", o === opt);
+                });
+                closeAllDropdowns();
+                hiddenInput.dispatchEvent(new Event("change", { bubbles: true }));
+                if (autoSubmit) {
+                    const form = dd.closest("form");
+                    if (form) form.submit();
+                }
+            });
+        });
+    });
+
+    document.addEventListener("click", function (e) {
+        if (!e.target.closest(".custom-dropdown")) {
+            closeAllDropdowns();
+        }
+    });
+
     const searchInput = document.getElementById("search-recipient-input");
     const suggestList = document.getElementById("recipient-suggest-list");
     const searchForm = document.getElementById("search-recipient-form");
-    const catSelect = document.getElementById("category-filter-select");
-
-    if (catSelect && searchForm) {
-        catSelect.addEventListener("change", function () {
-            searchForm.submit();
-        });
-    }
 
     if (searchInput && suggestList) {
         let suggestTimer = null;
@@ -927,7 +977,13 @@
                 closeSuggestions();
                 return;
             }
-            currentItems.forEach(function (name, idx) {
+            const header = document.createElement("li");
+            header.className = "autocomplete-header mono-text";
+            header.textContent = "SARAN PENERIMA";
+            header.setAttribute("aria-hidden", "true");
+            suggestList.appendChild(header);
+
+            currentItems.forEach(function (name) {
                 const li = document.createElement("li");
                 li.className = "autocomplete-item";
                 li.setAttribute("role", "option");

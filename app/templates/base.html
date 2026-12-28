@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark" data-fx-mode="ambient" data-wave-style="hair">
+<html lang="id" data-theme="dark" data-fx-mode="aura" data-wave-style="silk">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,8 +10,10 @@
         (function () {
             try {
                 var t = localStorage.getItem("hz_theme") || "dark";
-                var fx = localStorage.getItem("hz_fx_mode") || "ambient";
-                var ws = localStorage.getItem("hz_wave_style") || "hair";
+                var fx = localStorage.getItem("hz_fx_mode") || "aura";
+                var ws = localStorage.getItem("hz_wave_style") || "silk";
+                if (["aura", "beat", "studio", "off"].indexOf(fx) === -1) fx = "aura";
+                if (["silk", "wave", "pulse", "line"].indexOf(ws) === -1) ws = "silk";
                 var root = document.documentElement;
                 root.setAttribute("data-theme", t === "light" ? "light" : "dark");
                 root.setAttribute("data-fx-mode", fx);
@@ -105,19 +107,19 @@
                         <div class="fx-group">
                             <span class="fx-label mono-text">EFEK WEBSITE (MUSIK)</span>
                             <div class="fx-options" role="radiogroup" aria-label="Pilih efek website">
-                                <button type="button" class="fx-chip" data-set-fx="ambient">Ambient</button>
-                                <button type="button" class="fx-chip" data-set-fx="pulse">Pulse</button>
-                                <button type="button" class="fx-chip" data-set-fx="vivid">Vivid</button>
-                                <button type="button" class="fx-chip" data-set-fx="subtle">Subtle</button>
+                                <button type="button" class="fx-chip" data-set-fx="aura">Aura</button>
+                                <button type="button" class="fx-chip" data-set-fx="beat">Beat Border</button>
+                                <button type="button" class="fx-chip" data-set-fx="studio">Studio Glow</button>
+                                <button type="button" class="fx-chip" data-set-fx="off">Off</button>
                             </div>
                         </div>
                         <div class="fx-group">
                             <span class="fx-label mono-text">GAYA GELOMBANG</span>
                             <div class="fx-options" role="radiogroup" aria-label="Pilih gaya gelombang">
-                                <button type="button" class="fx-chip" data-set-wave="hair">Silk Hair</button>
-                                <button type="button" class="fx-chip" data-set-wave="ribbon">Ribbon</button>
-                                <button type="button" class="fx-chip" data-set-wave="ripple">Ripple</button>
-                                <button type="button" class="fx-chip" data-set-wave="mist">Horizon</button>
+                                <button type="button" class="fx-chip" data-set-wave="silk">Silk</button>
+                                <button type="button" class="fx-chip" data-set-wave="wave">Ocean</button>
+                                <button type="button" class="fx-chip" data-set-wave="pulse">Orb</button>
+                                <button type="button" class="fx-chip" data-set-wave="line">Line</button>
                             </div>
                         </div>
                     </div>

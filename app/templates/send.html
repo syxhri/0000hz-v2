@@ -29,20 +29,42 @@
         </div>
 
         <div class="field-group">
-            <label for="category-select">Kategori <span class="opt-tag mono-text">OPSIONAL</span></label>
-            <div class="select-shell select-shell-full">
-                <select id="category-select" name="category" class="form-select">
-                    <option value="">Tanpa kategori</option>
+            <span class="field-label">Kategori <span class="opt-tag mono-text">OPSIONAL</span></span>
+            {% set sel_cat = form_data.get('category', '') %}
+            <div class="custom-dropdown custom-dropdown-full" id="send-category-dropdown">
+                <input type="hidden" id="category-hidden-input" name="category" value="{{ sel_cat }}">
+                <button type="button"
+                        class="dropdown-trigger dropdown-trigger-full"
+                        aria-haspopup="listbox"
+                        aria-expanded="false">
+                    <span class="dropdown-value">
+                        {% if sel_cat == '__custom__' %}
+                            Kategori baru (Custom)
+                        {% elif sel_cat and sel_cat in categories %}
+                            {{ categories[sel_cat].code }} — {{ categories[sel_cat].label }}
+                        {% elif sel_cat %}
+                            {{ sel_cat | title }}
+                        {% else %}
+                            Tanpa kategori
+                        {% endif %}
+                    </span>
+                    <svg class="dropdown-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="dropdown-menu is-hidden" role="listbox" aria-label="Pilih kategori">
+                    <button type="button" class="dropdown-option {% if not sel_cat %}is-selected{% endif %}" data-value="" data-label="Tanpa kategori" role="option">
+                        <span class="opt-main">Tanpa kategori</span>
+                    </button>
                     {% for key, meta in categories.items() %}
-                        <option value="{{ key }}" {% if form_data.get('category', '') == key %}selected{% endif %}>
-                            {{ meta.code }} — {{ meta.label }}
-                        </option>
+                        <button type="button" class="dropdown-option {% if sel_cat == key %}is-selected{% endif %}" data-value="{{ key }}" data-label="{{ meta.code }} — {{ meta.label }}" role="option">
+                            <span class="opt-code mono-text">{{ meta.code }}</span>
+                            <span class="opt-main">{{ meta.label }}</span>
+                        </button>
                     {% endfor %}
-                    <option value="__custom__" {% if form_data.get('category') == '__custom__' %}selected{% endif %}>
-                        + Buat kategori baru (Custom)...
-                    </option>
-                </select>
-                <svg class="select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    <button type="button" class="dropdown-option dropdown-option-custom {% if sel_cat == '__custom__' %}is-selected{% endif %}" data-value="__custom__" data-label="Kategori baru (Custom)" role="option">
+                        <span class="opt-code mono-text">NEW</span>
+                        <span class="opt-main">Buat kategori baru (Custom)...</span>
+                    </button>
+                </div>
             </div>
 
             <div id="custom-category-wrap"

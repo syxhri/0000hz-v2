@@ -389,15 +389,15 @@
     }
 
     // =========================================================================
-    // 4. Dropdown Kategori + Opsi Custom
+    // 4. Custom Dropdown Kategori + Opsi Custom
     // =========================================================================
-    const categorySelect = document.getElementById("category-select");
+    const categoryHidden = document.getElementById("category-hidden-input");
     const customCategoryWrap = document.getElementById("custom-category-wrap");
     const customCategoryInput = document.getElementById("custom_category");
 
     function syncCustomCategory(shouldFocus) {
-        if (!categorySelect || !customCategoryWrap || !customCategoryInput) return;
-        const isCustom = categorySelect.value === "__custom__";
+        if (!categoryHidden || !customCategoryWrap || !customCategoryInput) return;
+        const isCustom = categoryHidden.value === "__custom__";
         customCategoryWrap.classList.toggle("is-open", isCustom);
         customCategoryInput.required = isCustom;
         if (isCustom && shouldFocus) {
@@ -407,9 +407,9 @@
         }
     }
 
-    if (categorySelect) {
+    if (categoryHidden) {
         syncCustomCategory(false);
-        categorySelect.addEventListener("change", function () {
+        categoryHidden.addEventListener("change", function () {
             syncCustomCategory(true);
         });
     }

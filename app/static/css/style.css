@@ -3538,3 +3538,347 @@ html[data-theme="light"] body[data-audio-state="playing"] .radio-header {
     border-bottom-color: rgba(17, 17, 20, 0.26);
     box-shadow: 0 4px 20px rgba(17, 17, 20, 0.06);
 }
+
+
+/* ==========================================================================
+   V2.2 FIX: Custom Dropdown, High-Contrast Autocomplete & UNTUK Label,
+   Complete Light Theme Button/Text Fixes, New Clean FX Modes (Aura/Beat/Studio/Off)
+   ========================================================================== */
+
+/* --- Label UNTUK lebih jelas dan kontras di Dark & Light mode --- */
+.label-prefix {
+    display: inline-block;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.14em !important;
+    color: var(--silver) !important;
+    margin-bottom: 0.18rem;
+}
+
+html[data-theme="dark"] .label-prefix {
+    color: #c8c8d2 !important;
+}
+
+html[data-theme="light"] .label-prefix {
+    color: #4a4a55 !important;
+}
+
+/* --- Autocomplete dengan kontras jelas, header & pemisah antar item --- */
+.autocomplete-list {
+    background: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.68);
+    padding: 0.35rem;
+}
+
+html[data-theme="light"] .autocomplete-list {
+    background: #ffffff;
+    border: 1px solid rgba(17, 17, 20, 0.22);
+    box-shadow: 0 18px 42px rgba(17, 17, 20, 0.16);
+}
+
+.autocomplete-header {
+    padding: 0.4rem 0.75rem 0.38rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.14em;
+    color: var(--ash);
+    border-bottom: 1px solid var(--line-strong);
+    margin-bottom: 0.25rem;
+    pointer-events: none;
+    user-select: none;
+}
+
+.autocomplete-item {
+    border-bottom: 1px solid var(--line);
+    border-radius: 6px;
+    font-weight: 500;
+}
+
+.autocomplete-item:last-child {
+    border-bottom: none;
+}
+
+.autocomplete-item:hover,
+.autocomplete-item.is-active {
+    background: var(--white-soft);
+    color: var(--white-pure);
+}
+
+html[data-theme="light"] .autocomplete-item:hover,
+html[data-theme="light"] .autocomplete-item.is-active {
+    background: rgba(17, 17, 20, 0.08);
+    color: #0b0b0d;
+}
+
+/* --- Custom Dropdown (menggantikan native <select>) --- */
+.custom-dropdown {
+    position: relative;
+    width: 100%;
+}
+
+.custom-dropdown-full {
+    width: 100%;
+}
+
+.dropdown-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.64rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-elevated);
+    color: var(--white-pure);
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dropdown-trigger-full {
+    padding: 0.78rem 0.95rem;
+    font-size: 0.94rem;
+}
+
+.dropdown-trigger:hover,
+.custom-dropdown.is-open .dropdown-trigger {
+    border-color: var(--white-pure);
+}
+
+.dropdown-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdown-chevron {
+    color: var(--silver);
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+}
+
+.custom-dropdown.is-open .dropdown-chevron {
+    transform: rotate(180deg);
+}
+
+.dropdown-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    background: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
+    padding: 0.35rem;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.66);
+    max-height: 280px;
+    overflow-y: auto;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+html[data-theme="light"] .dropdown-menu {
+    background: #ffffff;
+    border-color: rgba(17, 17, 20, 0.2);
+    box-shadow: 0 18px 42px rgba(17, 17, 20, 0.14);
+}
+
+.dropdown-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.58rem 0.72rem;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--silver);
+    font-size: 0.86rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.dropdown-option:hover {
+    background: var(--white-soft);
+    color: var(--white-pure);
+}
+
+.dropdown-option.is-selected {
+    background: var(--white-pure);
+    color: var(--bg);
+    font-weight: 600;
+}
+
+.dropdown-option .opt-code {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    opacity: 0.72;
+    padding: 0.1rem 0.36rem;
+    border-radius: 4px;
+    border: 1px solid currentColor;
+}
+
+.dropdown-option-custom {
+    border-top: 1px solid var(--line);
+    margin-top: 0.2rem;
+    padding-top: 0.68rem;
+}
+
+/* --- 4 Mode Efek Website Baru: Aura | Beat Border | Studio Glow | Off --- */
+html[data-fx-mode="aura"] body[data-audio-state="playing"] .ambient-stage::after {
+    opacity: calc(0.18 + var(--beat-energy, 0) * 0.5 + var(--beat-kick, 0) * 0.32);
+    transition: opacity 0.08s ease;
+}
+html[data-fx-mode="aura"] body[data-audio-state="playing"] .ambient-orb {
+    opacity: calc(0.14 + var(--beat-energy, 0) * 0.3 + var(--beat-kick, 0) * 0.24);
+    scale: calc(1 + var(--beat-energy, 0) * 0.16);
+}
+html[data-fx-mode="aura"] body[data-audio-state="playing"] .beat-edge-glow,
+html[data-fx-mode="aura"] body[data-audio-state="playing"] .beat-flash-veil,
+html[data-fx-mode="aura"] body[data-audio-state="playing"] .ambient-pulse-ring {
+    opacity: 0 !important;
+}
+
+html[data-fx-mode="beat"] body[data-audio-state="playing"] .beat-edge-glow {
+    opacity: calc(0.12 + var(--beat-kick, 0) * 0.88);
+    transition: opacity 0.05s linear;
+}
+html[data-fx-mode="beat"] body[data-audio-state="playing"] .radio-header {
+    border-bottom-color: var(--white-pure);
+    box-shadow: 0 2px calc(10px + var(--beat-kick, 0) * 24px) var(--white-glow);
+}
+html[data-fx-mode="beat"] body[data-audio-state="playing"] .ambient-pulse-ring {
+    opacity: calc(0.1 + var(--beat-kick, 0) * 0.48);
+    transform: translate(-50%, -50%) scale(calc(0.8 + var(--beat-kick, 0) * 0.32));
+}
+
+html[data-fx-mode="studio"] body[data-audio-state="playing"] .beat-flash-veil {
+    opacity: calc(0.18 + var(--beat-energy, 0) * 0.45 + var(--beat-kick, 0) * 0.37);
+    transition: opacity 0.06s linear;
+}
+html[data-fx-mode="studio"] body[data-audio-state="playing"] .hero-freq {
+    scale: calc(1 + var(--beat-kick, 0) * 0.045);
+}
+html[data-fx-mode="studio"] body[data-audio-state="playing"] .ambient-orb {
+    opacity: calc(0.2 + var(--beat-energy, 0) * 0.32);
+    scale: calc(1 + var(--beat-energy, 0) * 0.22);
+}
+
+html[data-fx-mode="off"] body[data-audio-state="playing"] .ambient-stage::after,
+html[data-fx-mode="off"] body[data-audio-state="playing"] .ambient-pulse-ring,
+html[data-fx-mode="off"] body[data-audio-state="playing"] .beat-edge-glow,
+html[data-fx-mode="off"] body[data-audio-state="playing"] .beat-flash-veil {
+    opacity: 0 !important;
+}
+html[data-fx-mode="off"] body[data-audio-state="playing"] .ambient-orb {
+    opacity: 0.05;
+    scale: 1;
+}
+html[data-fx-mode="off"] body[data-audio-state="playing"] .hero-freq {
+    scale: 1;
+}
+
+/* --- Override Lengkap Light Theme untuk Tombol, Toggle, Input & Teks --- */
+html[data-theme="light"] .btn-primary,
+html[data-theme="light"] .nav-cta,
+html[data-theme="light"] .btn-pick-song,
+html[data-theme="light"] .btn-copy-link {
+    background: #141418 !important;
+    color: #f8f8f6 !important;
+    border-color: #141418 !important;
+}
+
+html[data-theme="light"] .btn-primary:hover,
+html[data-theme="light"] .nav-cta:hover,
+html[data-theme="light"] .btn-pick-song:hover,
+html[data-theme="light"] .btn-copy-link:hover {
+    background: #27272e !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="light"] .btn-ghost {
+    color: #141418 !important;
+    border-color: rgba(17, 17, 20, 0.26) !important;
+    background: transparent !important;
+}
+
+html[data-theme="light"] .btn-ghost:hover {
+    background: rgba(17, 17, 20, 0.06) !important;
+    border-color: #141418 !important;
+}
+
+html[data-theme="light"] .toggle-switch {
+    background: #d6d6dc !important;
+    border-color: rgba(17, 17, 20, 0.22) !important;
+}
+
+html[data-theme="light"] .toggle-switch::after {
+    background: #ffffff !important;
+}
+
+html[data-theme="light"] .capsule-toggle input:checked + .toggle-switch {
+    background: #141418 !important;
+    border-color: #141418 !important;
+}
+
+html[data-theme="light"] .capsule-toggle input:checked + .toggle-switch::after {
+    background: #ffffff !important;
+}
+
+html[data-theme="light"] .hero-freq,
+html[data-theme="light"] .hero-freq.is-locked-in {
+    color: #0b0b0d !important;
+    text-shadow: none !important;
+    animation: none !important;
+}
+
+html[data-theme="light"] .cassette-card .message-text,
+html[data-theme="light"] .detail-message-text,
+html[data-theme="light"] .recipient-name,
+html[data-theme="light"] .detail-recipient,
+html[data-theme="light"] .song-title,
+html[data-theme="light"] .detail-song-title,
+html[data-theme="light"] .page-title {
+    color: #111114 !important;
+}
+
+html[data-theme="light"] .song-artist,
+html[data-theme="light"] .detail-song-artist,
+html[data-theme="light"] .hero-desc,
+html[data-theme="light"] .page-subtitle,
+html[data-theme="light"] .field-hint,
+html[data-theme="light"] .footer-tagline {
+    color: #54545f !important;
+}
+
+html[data-theme="light"] .section-head,
+html[data-theme="light"] .selected-badge,
+html[data-theme="light"] .intro-kicker,
+html[data-theme="light"] .export-kicker,
+html[data-theme="light"] .wave-caption,
+html[data-theme="light"] .tape-code,
+html[data-theme="light"] .cassette-foot,
+html[data-theme="light"] .detail-page-head,
+html[data-theme="light"] .detail-time-row {
+    color: #5a5a66 !important;
+}
+
+html[data-theme="light"] input,
+html[data-theme="light"] textarea {
+    color: #111114 !important;
+}
+
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+    color: #848490 !important;
+}
+
+html[data-theme="light"] .detail-wave-stage {
+    border-color: rgba(17, 17, 20, 0.14);
+}

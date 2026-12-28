@@ -71,17 +71,34 @@
         </div>
 
         <div class="category-select-wrap">
-            <label for="category-filter-select" class="sr-only">Filter kategori</label>
-            <div class="select-shell">
-                <select id="category-filter-select" name="kategori" class="category-select mono-text">
-                    <option value="">Semua Kategori</option>
+            <div class="custom-dropdown" data-auto-submit="true" id="filter-category-dropdown">
+                <input type="hidden" name="kategori" value="{{ active_category }}">
+                <button type="button"
+                        class="dropdown-trigger mono-text"
+                        aria-haspopup="listbox"
+                        aria-expanded="false">
+                    <span class="dropdown-value">
+                        {% if active_category and active_category in categories %}
+                            {{ categories[active_category].code }} · {{ categories[active_category].label }}
+                        {% elif active_category %}
+                            {{ active_category | title }}
+                        {% else %}
+                            Semua Kategori
+                        {% endif %}
+                    </span>
+                    <svg class="dropdown-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="dropdown-menu is-hidden" role="listbox" aria-label="Filter kategori">
+                    <button type="button" class="dropdown-option {% if not active_category %}is-selected{% endif %}" data-value="" role="option">
+                        <span class="opt-main">Semua Kategori</span>
+                    </button>
                     {% for key, meta in categories.items() %}
-                        <option value="{{ key }}" {% if active_category == key %}selected{% endif %}>
-                            {{ meta.code }} · {{ meta.label }}
-                        </option>
+                        <button type="button" class="dropdown-option {% if active_category == key %}is-selected{% endif %}" data-value="{{ key }}" role="option">
+                            <span class="opt-code mono-text">{{ meta.code }}</span>
+                            <span class="opt-main">{{ meta.label }}</span>
+                        </button>
                     {% endfor %}
-                </select>
-                <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </div>
             </div>
         </div>
     </form>
