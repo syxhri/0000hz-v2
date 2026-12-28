@@ -1792,20 +1792,36 @@
         } catch (_) {}
         if (!lastCleanCanvas) return;
 
+        const isMobileRec =
+            /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+            window.innerWidth < 768;
+        const maxRecW = isMobileRec ? 540 : 720;
+        const recScale = Math.min(1, maxRecW / lastCleanCanvas.width);
+        const recW = Math.max(240, Math.round((lastCleanCanvas.width * recScale) / 2) * 2);
+        const recH = Math.max(240, Math.round((lastCleanCanvas.height * recScale) / 2) * 2);
+        const recFps = isMobileRec ? 20 : 30;
+        const recBitrate = isMobileRec ? 1100000 : 2000000;
+
+        // Downscale canvas agar RAM/GPU mobile tidak overload (cegah force close & layar hitam)
         const baseSnapshot = document.createElement("canvas");
-        baseSnapshot.width = lastCleanCanvas.width;
-        baseSnapshot.height = lastCleanCanvas.height;
-        baseSnapshot.getContext("2d").drawImage(lastCleanCanvas, 0, 0);
+        baseSnapshot.width = recW;
+        baseSnapshot.height = recH;
+        const bctx = baseSnapshot.getContext("2d");
+        bctx.fillStyle = cardThemeMode === "light" ? "#f3f2ee" : "#0b0b0f";
+        bctx.fillRect(0, 0, recW, recH);
+        bctx.drawImage(lastCleanCanvas, 0, 0, recW, recH);
 
         const recCanvas = document.createElement("canvas");
-        recCanvas.width = baseSnapshot.width;
-        recCanvas.height = baseSnapshot.height;
-        const rctx = recCanvas.getContext("2d");
+        recCanvas.width = recW;
+        recCanvas.height = recH;
+        const rctx = recCanvas.getContext("2d", { alpha: false });
+        rctx.drawImage(baseSnapshot, 0, 0);
 
         // Audio same-origin proxy agar bisa masuk MediaStream tanpa diblokir CORS
         const audioSrc = msg.audio_proxy_url || msg.song_preview_url;
         const recAudio = new Audio();
         recAudio.preload = "auto";
+        recAudio.playsInline = true;
         recAudio.src = audioSrc;
 
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1819,7 +1835,7 @@
         analyser.connect(actx.destination);
 
         const freqBins = new Uint8Array(analyser.frequencyBinCount);
-        const canvasStream = recCanvas.captureStream(30);
+        const canvasStream = recCanvas.captureStream(recFps);
         const combinedStream = new MediaStream();
         canvasStream.getVideoTracks().forEach(function (t) { combinedStream.addTrack(t); });
         dest.stream.getAudioTracks().forEach(function (t) { combinedStream.addTrack(t); });
@@ -1831,7 +1847,7 @@
             picked.mime
                 ? {
                     mimeType: picked.mime,
-                    videoBitsPerSecond: 2500000,
+                    videoBitsPerSecond: recBitrate,
                     audioBitsPerSecond: 128000,
                 }
                 : undefined
@@ -1890,6 +1906,11 @@
                 safetyTimer = null;
             }
             try { actx.close(); } catch (_) {}
+            // Segera bebaskan memori canvas setelah perekaman selesai (penting untuk mobile)
+            baseSnapshot.width = 0;
+            baseSnapshot.height = 0;
+            recCanvas.width = 0;
+            recCanvas.height = 0;
             const blob = new Blob(chunks, { type: picked.mime || "video/webm" });
             lastVideoBlob = blob;
             if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
@@ -1951,10 +1972,11 @@
         try {
             if (actx.state === "suspended") await actx.resume();
             drawFrame();
-            // Timeslice 1000ms + fixed 30fps interval agar durasi & frame rate konsisten di galeri/aplikasi lain
+            // Beri waktu 1 frame awal ter-paint agar frame pertama tidak pernah hitam di mobile
+            await new Promise(function (r) { window.setTimeout(r, 80); });
             recorder.start(1000);
             await recAudio.play();
-            frameTimer = window.setInterval(drawFrame, Math.round(1000 / 30));
+            frameTimer = window.setInterval(drawFrame, Math.round(1000 / recFps));
             safetyTimer = window.setTimeout(finishRecording, 32000);
         } catch (_) {
             finishRecording();
