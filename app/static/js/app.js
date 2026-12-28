@@ -1000,6 +1000,7 @@
     });
 
     const searchInput = document.getElementById("search-recipient-input");
+    const searchClearBtn = document.getElementById("search-clear-btn");
     const suggestList = document.getElementById("recipient-suggest-list");
     const searchForm = document.getElementById("search-recipient-form");
 
@@ -1008,14 +1009,33 @@
         let suggestAbort = null;
         let activeIdx = -1;
         let currentItems = [];
+        let isSearchFocused = false;
+
+        function syncClearBtn() {
+            if (searchClearBtn) {
+                searchClearBtn.classList.toggle("is-hidden", !searchInput.value.trim());
+            }
+        }
+
+        function cancelPendingSuggest() {
+            window.clearTimeout(suggestTimer);
+            suggestTimer = null;
+            if (suggestAbort) {
+                suggestAbort.abort();
+                suggestAbort = null;
+            }
+        }
 
         function closeSuggestions() {
+            cancelPendingSuggest();
             suggestList.classList.add("is-hidden");
             searchInput.setAttribute("aria-expanded", "false");
             activeIdx = -1;
         }
 
         function renderSuggestions(items) {
+            // Jangan pernah buka ulang dropdown bila input sudah tidak fokus / sudah ditutup
+            if (!isSearchFocused) return;
             currentItems = items || [];
             activeIdx = -1;
             suggestList.replaceChildren();
@@ -1037,6 +1057,8 @@
                 li.addEventListener("mousedown", function (e) {
                     e.preventDefault();
                     searchInput.value = name;
+                    syncClearBtn();
+                    isSearchFocused = false;
                     closeSuggestions();
                     if (searchForm) searchForm.submit();
                 });
@@ -1047,38 +1069,66 @@
         }
 
         async function fetchSuggestions(q) {
-            if (suggestAbort) suggestAbort.abort();
-            suggestAbort = new AbortController();
+            cancelPendingSuggest();
+            if (!isSearchFocused) return;
+            const ctrl = new AbortController();
+            suggestAbort = ctrl;
             try {
                 const resp = await fetch(
                     "/api/recipients/suggest?q=" + encodeURIComponent(q) + "&limit=7",
-                    { signal: suggestAbort.signal, headers: { Accept: "application/json" } }
+                    { signal: ctrl.signal, headers: { Accept: "application/json" } }
                 );
-                if (!resp.ok) return;
+                if (!resp.ok || suggestAbort !== ctrl) return;
                 const data = await resp.json();
+                if (suggestAbort !== ctrl || !isSearchFocused) return;
                 renderSuggestions(data.suggestions || []);
             } catch (_) {}
         }
 
+        syncClearBtn();
+
         searchInput.addEventListener("input", function () {
+            syncClearBtn();
             window.clearTimeout(suggestTimer);
             const q = searchInput.value.trim();
+            if (!q) {
+                closeSuggestions();
+                return;
+            }
             suggestTimer = window.setTimeout(function () {
                 fetchSuggestions(q);
             }, 220);
         });
 
         searchInput.addEventListener("focus", function () {
-            if (currentItems.length) {
-                suggestList.classList.remove("is-hidden");
-                searchInput.setAttribute("aria-expanded", "true");
-            } else {
-                fetchSuggestions(searchInput.value.trim());
+            isSearchFocused = true;
+            const q = searchInput.value.trim();
+            if (q) {
+                fetchSuggestions(q);
             }
         });
 
         searchInput.addEventListener("blur", function () {
-            window.setTimeout(closeSuggestions, 140);
+            isSearchFocused = false;
+            window.setTimeout(closeSuggestions, 120);
+        });
+
+        if (searchClearBtn) {
+            searchClearBtn.addEventListener("click", function () {
+                searchInput.value = "";
+                currentItems = [];
+                isSearchFocused = false;
+                syncClearBtn();
+                closeSuggestions();
+                searchInput.focus();
+            });
+        }
+
+        document.addEventListener("click", function (e) {
+            if (!e.target.closest(".search-autocomplete-wrap")) {
+                isSearchFocused = false;
+                closeSuggestions();
+            }
         });
 
         searchInput.addEventListener("keydown", function (e) {

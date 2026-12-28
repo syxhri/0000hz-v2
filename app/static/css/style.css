@@ -4591,3 +4591,42 @@ html[data-theme="light"] .sender-pill {
 html[data-theme="light"] .admin-sender-meta {
     border-top-color: rgba(17, 17, 20, 0.14);
 }
+
+
+/* --- Hide Native Search Clear (X) Button & Style Custom SVG Clear Button --- */
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button,
+input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+
+input[type="search"]::-ms-clear,
+input[type="search"]::-ms-reveal {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+.btn-search-clear {
+    background: transparent;
+    border: none;
+    color: var(--ash);
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.16s ease, background 0.16s ease;
+}
+
+.btn-search-clear:hover {
+    color: var(--white-pure);
+    background: var(--white-soft);
+}
