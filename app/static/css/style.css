@@ -4407,3 +4407,32 @@ html[data-theme="light"][data-fx-mode="studio"] body[data-audio-state="playing"]
     font-size: 0.74rem;
     color: var(--ash);
 }
+
+
+/* --- Collapsible Advanced Export Controls & Delete Button State --- */
+.export-basic-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.advanced-toggle-btn {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+}
+
+.advanced-toggle-btn .adv-chevron {
+    transition: transform 0.2s ease;
+}
+
+.advanced-toggle-btn[aria-expanded="true"] .adv-chevron {
+    transform: rotate(180deg);
+}
+
+.btn-icon-subtle:disabled {
+    opacity: 0.32;
+    cursor: not-allowed;
+}

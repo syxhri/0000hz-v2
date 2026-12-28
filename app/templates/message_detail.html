@@ -215,7 +215,7 @@
                 </button>
             </div>
 
-            <div class="export-controls-stack">
+            <div class="export-basic-row">
                 <div class="export-ratio-row" role="radiogroup" aria-label="Pilih rasio gambar PNG">
                     <span class="mono-text export-ratio-label">RASIO</span>
                     <div class="export-ratio-chips">
@@ -227,7 +227,6 @@
                         <button type="button" class="ratio-chip" data-ratio="custom">Custom</button>
                     </div>
                 </div>
-
                 <div class="export-custom-ratio-row is-hidden" id="export-custom-ratio-row">
                     <span class="mono-text export-ratio-label">UKURAN</span>
                     <div class="custom-ratio-inputs">
@@ -236,7 +235,17 @@
                         <input type="number" id="custom-ratio-h" class="mini-num-input mono-text" value="3" min="1" max="32" step="1" aria-label="Rasio tinggi">
                     </div>
                 </div>
+                <button type="button"
+                        class="btn-ghost btn-sm advanced-toggle-btn mono-text"
+                        id="toggle-advanced-export-btn"
+                        aria-expanded="false"
+                        aria-controls="export-advanced-panel">
+                    <span>Kustomisasi Lanjutan</span>
+                    <svg class="adv-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+            </div>
 
+            <div class="export-controls-stack is-hidden" id="export-advanced-panel">
                 <div class="export-ratio-row" id="story-bg-toggle-row">
                     <span class="mono-text export-ratio-label">CANVAS</span>
                     <div class="export-ratio-chips">
@@ -365,6 +374,9 @@
                     <button type="button" class="btn-icon-subtle" id="editor-redo-btn" aria-label="Redo (Ctrl+Y)" title="Redo (Ctrl+Y)" disabled>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg>
                     </button>
+                    <button type="button" class="btn-icon-subtle" id="editor-delete-btn" aria-label="Hapus elemen terpilih (Delete)" title="Hapus elemen (Delete)" disabled>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                    </button>
                     <button type="button" class="btn-text-muted mono-text" id="editor-reset-pos-btn">Reset Posisi</button>
                 </div>
             </div>
@@ -373,7 +385,7 @@
                 <canvas id="export-editor-canvas" class="export-editor-canvas" aria-label="Editor interaktif preview kartu PNG"></canvas>
                 <img id="export-preview-img" class="is-hidden" alt="Preview kartu pesan dalam format PNG">
             </div>
-            <p class="field-hint export-editor-hint">Klik elemen pada gambar lalu seret untuk memindahkan. Gunakan scroll mouse atau tombol +/- untuk zoom in/out elemen.</p>
+            <p class="field-hint export-editor-hint">Klik elemen lalu seret untuk pindah · Scroll/+/- zoom · Delete hapus · Esc batal pilih · Ctrl+Z/Y undo/redo.</p>
 
             <div class="export-primary-actions">
                 <a id="export-download-link" class="btn-primary btn-sm" download="0000hz-{{ message.public_id }}.png">

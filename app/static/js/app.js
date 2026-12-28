@@ -131,7 +131,6 @@
     // =========================================================================
     const audio = new Audio();
     audio.preload = "metadata";
-    audio.crossOrigin = "anonymous";
     audio.volume = 1.0;
 
     const shockwaveLayer = document.getElementById("beat-shockwave-layer");

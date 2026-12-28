@@ -310,7 +310,18 @@
     let storyBgMode = false; // Saat true, canvas luar tetap 9:16 (1080x1920) & card mengikuti rasio
     let cardThemeMode = "auto"; // "auto" | "dark" | "light"
     let cardAlign = "left"; // "left" | "center"
-    const exportElements = { wave: true, gif: true, song: true, link: true, date: true };
+    const exportElements = {
+        header: true,
+        category: true,
+        wave: true,
+        recipient: true,
+        message: true,
+        gif: true,
+        song: true,
+        footer: true,
+        link: true,
+        date: true,
+    };
     const sandbox = {
         bgHex: "",
         cardHex: "",
@@ -452,7 +463,18 @@
     const editorZoomVal = document.getElementById("editor-zoom-val");
     const editorZoomInBtn = document.getElementById("editor-zoom-in");
     const editorZoomOutBtn = document.getElementById("editor-zoom-out");
+    const editorDeleteBtn = document.getElementById("editor-delete-btn");
     const editorResetPosBtn = document.getElementById("editor-reset-pos-btn");
+    const toggleAdvBtn = document.getElementById("toggle-advanced-export-btn");
+    const advPanelEl = document.getElementById("export-advanced-panel");
+
+    if (toggleAdvBtn && advPanelEl) {
+        toggleAdvBtn.addEventListener("click", function () {
+            const isOpen = !advPanelEl.classList.contains("is-hidden");
+            advPanelEl.classList.toggle("is-hidden", isOpen);
+            toggleAdvBtn.setAttribute("aria-expanded", String(!isOpen));
+        });
+    }
 
     function updateEditorToolbar() {
         if (editorSelLabel) {
@@ -464,6 +486,29 @@
             const sc = selectedElKey ? elTransforms[selectedElKey].s : 1;
             editorZoomVal.textContent = Math.round(sc * 100) + "%";
         }
+        if (editorDeleteBtn) {
+            editorDeleteBtn.disabled = !selectedElKey;
+        }
+    }
+
+    function deleteSelectedElement() {
+        if (!selectedElKey) return;
+        const key = selectedElKey;
+        if (key === "footer") {
+            exportElements.footer = false;
+            exportElements.link = false;
+            exportElements.date = false;
+        } else if (key in exportElements) {
+            exportElements[key] = false;
+        }
+        document.querySelectorAll("[data-toggle-el]").forEach(function (c) {
+            const k = c.getAttribute("data-toggle-el");
+            if (k && k in exportElements) c.classList.toggle("is-active", exportElements[k]);
+        });
+        selectedElKey = null;
+        pushHistory();
+        updateEditorToolbar();
+        renderMessagePng().catch(function () {});
     }
 
     function paintEditorDisplay() {
@@ -872,25 +917,27 @@
 
         // === HEADER (editable) ===
         const headY = cardY + (isSquare ? 72 : isTall ? 104 : 90);
-        drawWithTransform("header", pad, headY - 30, innerW, 42, function () {
-            ctx.beginPath();
-            ctx.arc(pad + 9, headY - 8, isTall ? 9 : 7, 0, Math.PI * 2);
-            ctx.fillStyle = fgPrimary;
-            ctx.fill();
+        if (exportElements.header) {
+            drawWithTransform("header", pad, headY - 30, innerW, 42, function () {
+                ctx.beginPath();
+                ctx.arc(pad + 9, headY - 8, isTall ? 9 : 7, 0, Math.PI * 2);
+                ctx.fillStyle = fgPrimary;
+                ctx.fill();
 
-            ctx.font = "700 " + (isTall ? 30 : 24) + "px 'JetBrains Mono', monospace";
-            ctx.fillStyle = fgPrimary;
-            ctx.fillText("00.00 HZ", pad + (isTall ? 34 : 28), headY);
+                ctx.font = "700 " + (isTall ? 30 : 24) + "px 'JetBrains Mono', monospace";
+                ctx.fillStyle = fgPrimary;
+                ctx.fillText("00.00 HZ", pad + (isTall ? 34 : 28), headY);
 
-            const codeText = (msg.public_id || "").toUpperCase() + (msg.channel_code ? " · " + msg.channel_code : "");
-            ctx.font = "600 " + (isTall ? 23 : 19) + "px 'JetBrains Mono', monospace";
-            ctx.fillStyle = fgMuted;
-            const codeW = ctx.measureText(codeText).width;
-            ctx.fillText(codeText, width - pad - codeW, headY);
-        });
+                const codeText = (msg.public_id || "").toUpperCase() + (msg.channel_code ? " · " + msg.channel_code : "");
+                ctx.font = "600 " + (isTall ? 23 : 19) + "px 'JetBrains Mono', monospace";
+                ctx.fillStyle = fgMuted;
+                const codeW = ctx.measureText(codeText).width;
+                ctx.fillText(codeText, width - pad - codeW, headY);
+            });
+        }
 
         // === KATEGORI PILL (editable) ===
-        if (msg.category_label) {
+        if (msg.category_label && exportElements.category) {
             const catY = headY + (isSquare ? 44 : isTall ? 68 : 56);
             const catText = msg.category_label.toUpperCase();
             ctx.font = "600 " + (isTall ? 21 : 17) + "px 'JetBrains Mono', monospace";
@@ -921,47 +968,49 @@
         let midY = centerStartY + Math.max(0, (centerEndY - centerStartY - totalGroupH) * (isTall ? 0.44 : 0.36));
         const anchorX = isCentered ? width * 0.5 : pad;
 
-        // Penerima (bisa digeser & zoom independen)
+        // Penerima (bisa digeser, zoom, & hapus independen)
         const recTopBase = midY - 24;
         const recLineH = recFontSize + 52;
-        drawWithTransform("recipient", pad, recTopBase, innerW, recLineH, function () {
-            ctx.textAlign = isCentered ? "center" : "left";
-            ctx.font = "700 " + (isTall ? 28 : 21) + "px 'JetBrains Mono', monospace";
-            ctx.fillStyle = fgSecondary;
-            ctx.fillText("UNTUK", anchorX, midY);
+        if (exportElements.recipient) {
+            drawWithTransform("recipient", pad, recTopBase, innerW, recLineH, function () {
+                ctx.textAlign = isCentered ? "center" : "left";
+                ctx.font = "700 " + (isTall ? 28 : 21) + "px 'JetBrains Mono', monospace";
+                ctx.fillStyle = fgSecondary;
+                ctx.fillText("UNTUK", anchorX, midY);
 
-            const nameY = midY + recFontSize + 10;
-            ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillStyle = fgPrimary;
-            const recName = msg.recipient_name || "Tanpa Nama";
-            const displayRec = recName.length > 26 ? recName.slice(0, 25) + "…" : recName;
-            ctx.fillText(displayRec, anchorX, nameY);
+                const nameY = midY + recFontSize + 10;
+                ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', sans-serif";
+                ctx.fillStyle = fgPrimary;
+                const recName = msg.recipient_name || "Tanpa Nama";
+                const displayRec = recName.length > 26 ? recName.slice(0, 25) + "…" : recName;
+                ctx.fillText(displayRec, anchorX, nameY);
 
-            const divY = nameY + (isSquare ? 28 : isTall ? 44 : 38);
-            ctx.strokeStyle = fgPrimary;
-            ctx.lineWidth = isTall ? 2.6 : 2;
-            if (isCentered) {
-                ctx.beginPath();
-                ctx.moveTo(width * 0.5 - 56, divY);
-                ctx.lineTo(width * 0.5 + 56, divY);
-                ctx.stroke();
-            } else {
-                ctx.beginPath();
-                ctx.moveTo(pad, divY);
-                ctx.lineTo(pad + (isTall ? 120 : 96), divY);
-                ctx.stroke();
-                ctx.strokeStyle = borderInner;
-                ctx.lineWidth = 1.4;
-                ctx.beginPath();
-                ctx.moveTo(pad + (isTall ? 132 : 106), divY);
-                ctx.lineTo(width - pad, divY);
-                ctx.stroke();
-            }
-        });
-        midY += recFontSize + 10 + (isSquare ? 28 : isTall ? 44 : 38);
+                const divY = nameY + (isSquare ? 28 : isTall ? 44 : 38);
+                ctx.strokeStyle = fgPrimary;
+                ctx.lineWidth = isTall ? 2.6 : 2;
+                if (isCentered) {
+                    ctx.beginPath();
+                    ctx.moveTo(width * 0.5 - 56, divY);
+                    ctx.lineTo(width * 0.5 + 56, divY);
+                    ctx.stroke();
+                } else {
+                    ctx.beginPath();
+                    ctx.moveTo(pad, divY);
+                    ctx.lineTo(pad + (isTall ? 120 : 96), divY);
+                    ctx.stroke();
+                    ctx.strokeStyle = borderInner;
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.moveTo(pad + (isTall ? 132 : 106), divY);
+                    ctx.lineTo(width - pad, divY);
+                    ctx.stroke();
+                }
+            });
+            midY += recFontSize + 10 + (isSquare ? 28 : isTall ? 44 : 38);
+        }
 
-        // Isi Pesan (bisa digeser & zoom independen)
-        if (contentLines.length) {
+        // Isi Pesan (bisa digeser, zoom, & hapus independen)
+        if (contentLines.length && exportElements.message) {
             const msgTopBase = midY + (isSquare ? 24 : isTall ? 40 : 32);
             const msgHBase = 64 + contentLines.length * lineHeight;
             drawWithTransform("message", pad, msgTopBase, innerW, msgHBase, function () {
@@ -1074,7 +1123,7 @@
         }
 
         // === FOOTER MINIMALIS (editable) ===
-        if (exportElements.link || exportElements.date) {
+        if (exportElements.footer && (exportElements.link || exportElements.date)) {
             drawWithTransform("footer", pad, footerTopY, innerW, footerAreaH - 30, function () {
                 ctx.strokeStyle = borderInner;
                 ctx.lineWidth = 1.5;
@@ -1536,12 +1585,17 @@
 
     if (editorZoomInBtn) editorZoomInBtn.addEventListener("click", function () { nudgeSelectedScale(0.1); });
     if (editorZoomOutBtn) editorZoomOutBtn.addEventListener("click", function () { nudgeSelectedScale(-0.1); });
+    if (editorDeleteBtn) editorDeleteBtn.addEventListener("click", deleteSelectedElement);
     if (editorUndoBtn) editorUndoBtn.addEventListener("click", performUndo);
     if (editorRedoBtn) editorRedoBtn.addEventListener("click", performRedo);
     if (editorResetPosBtn) {
         editorResetPosBtn.addEventListener("click", function () {
             elTransforms = defaultTransforms();
+            Object.keys(exportElements).forEach(function (k) { exportElements[k] = true; });
             selectedElKey = null;
+            document.querySelectorAll("[data-toggle-el]").forEach(function (c) {
+                c.classList.add("is-active");
+            });
             pushHistory();
             updateEditorToolbar();
             renderMessagePng().catch(function () {});
@@ -1551,12 +1605,23 @@
     document.addEventListener("keydown", function (e) {
         if (!exportPanel || exportPanel.classList.contains("is-hidden")) return;
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
-        if (tag === "input" || tag === "textarea") return;
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        const type = (e.target && e.target.type) ? String(e.target.type).toLowerCase() : "";
+        const isTextInput = tag === "textarea" || (tag === "input" && ["text", "url", "search", "number", "password"].indexOf(type) !== -1);
+        if (isTextInput) return;
+
+        const key = (e.key || "").toLowerCase();
+        if (key === "escape" && selectedElKey) {
+            e.preventDefault();
+            selectedElKey = null;
+            paintEditorDisplay();
+        } else if ((key === "delete" || key === "backspace") && selectedElKey) {
+            e.preventDefault();
+            deleteSelectedElement();
+        } else if ((e.ctrlKey || e.metaKey) && key === "z") {
             e.preventDefault();
             if (e.shiftKey) performRedo();
             else performUndo();
-        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        } else if ((e.ctrlKey || e.metaKey) && key === "y") {
             e.preventDefault();
             performRedo();
         }
