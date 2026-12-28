@@ -7,7 +7,7 @@
     <p class="mono-text intro-kicker">PESAN BARU · ANONIM</p>
     <h1 class="page-title">Tulis Pesan</h1>
     <p class="page-subtitle">
-        Semua kolom bersifat opsional — isi minimal <strong>nama penerima</strong> atau <strong>isi pesan</strong>. Jika nama penerima kosong, isi pesan wajib diisi.
+        Semua kolom bersifat opsional — isi minimal <strong>nama penerima</strong>, <strong>isi pesan</strong>, atau <strong>GIF</strong>. Jika nama penerima kosong, isi pesan atau GIF wajib diisi.
     </p>
 </section>
 
@@ -148,9 +148,51 @@
         </div>
     </div>
 
-    <!-- Bagian 3 -->
+    <!-- Bagian 3: GIF GIPHY (Opsional) -->
     <div class="form-section reveal-item">
-        <div class="section-head mono-text">03 / JADWAL BUKA (OPSIONAL)</div>
+        <div class="section-head mono-text">03 / GIF GIPHY (OPSIONAL)</div>
+
+        <div class="field-group">
+            <label for="gif-search-input">Cari GIF <span class="opt-tag mono-text">OPSIONAL</span></label>
+            <div class="search-line">
+                <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search"
+                       id="gif-search-input"
+                       placeholder="Cari GIF (mis. rindu, peluk, hujan, semangat)..."
+                       autocomplete="off">
+            </div>
+            <p class="field-hint">Alternatif atau pelengkap pesan &amp; lagu. Ditenagai oleh GIPHY.</p>
+        </div>
+
+        <input type="hidden" name="gif_url" id="gif_url" value="{{ form_data.get('gif_url', '') }}">
+        <input type="hidden" name="gif_title" id="gif_title" value="{{ form_data.get('gif_title', '') }}">
+
+        <div id="selected-gif-box" class="selected-gif-box {% if not form_data.get('gif_url') %}is-hidden{% endif %}">
+            <div class="selected-song-top">
+                <span class="mono-text selected-badge">GIF TERPILIH</span>
+                <button type="button" class="btn-text-muted" id="clear-gif-btn">Hapus / Ganti</button>
+            </div>
+            <img id="selected-gif-img"
+                 src="{{ form_data.get('gif_url', '') }}"
+                 alt="{{ form_data.get('gif_title', 'GIF terpilih') }}"
+                 class="selected-gif-preview">
+        </div>
+
+        <div id="gif-search-status" class="search-status mono-text" aria-live="polite"></div>
+        <div id="gif-results-grid" class="gif-results-grid" role="listbox" aria-label="Hasil pencarian GIF"></div>
+        <div id="gif-pagination" class="song-pagination is-hidden" aria-label="Navigasi halaman hasil GIF">
+            <button type="button" class="btn-ghost btn-sm mono-text" id="gif-prev-btn">Sebelumnya</button>
+            <span class="mono-text song-page-label" id="gif-page-label">Hal. 1</span>
+            <button type="button" class="btn-ghost btn-sm mono-text" id="gif-next-btn">Berikutnya</button>
+        </div>
+    </div>
+
+    <!-- Bagian 4 -->
+    <div class="form-section reveal-item">
+        <div class="section-head mono-text">04 / JADWAL BUKA (OPSIONAL)</div>
 
         <label class="capsule-toggle">
             <input type="checkbox"

@@ -26,6 +26,7 @@ def _resolve_database_url() -> str:
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-ganti-di-env")
     ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+    GIPHY_API_KEY = os.environ.get("GIPHY_API_KEY", "").strip()
 
     DATABASE_URL = _resolve_database_url()
 

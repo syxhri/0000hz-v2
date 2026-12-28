@@ -24,6 +24,7 @@ from app.db import (
     list_public_messages,
     suggest_recipients,
 )
+from app.giphy import is_allowed_giphy_url, search_gifs_paginated
 from app.itunes import search_songs_paginated
 from app.security import (
     is_allowed_audio_preview_url,
@@ -98,6 +99,12 @@ def send_message():
     song_preview_url = (request.form.get("song_preview_url") or "").strip()[:500]
     song_apple_url = (request.form.get("song_apple_url") or "").strip()[:500]
 
+    gif_url = (request.form.get("gif_url") or "").strip()[:500]
+    gif_title = (request.form.get("gif_title") or "").strip()[:120]
+    if gif_url and not is_allowed_giphy_url(gif_url):
+        gif_url = ""
+        gif_title = ""
+
     enable_capsule = request.form.get("enable_capsule") == "on"
     unlock_at_raw = (request.form.get("unlock_at") or "").strip()
     tz_offset_minutes = (request.form.get("tz_offset_minutes") or "").strip()
@@ -113,6 +120,8 @@ def send_message():
         "song_artwork": song_artwork,
         "song_preview_url": song_preview_url,
         "song_apple_url": song_apple_url,
+        "gif_url": gif_url,
+        "gif_title": gif_title,
         "enable_capsule": enable_capsule,
         "unlock_at": unlock_at_raw,
         "tz_offset_minutes": tz_offset_minutes,
@@ -121,13 +130,13 @@ def send_message():
     errors: list[str] = []
 
     # Aturan fleksibel: semua field opsional, kecuali:
-    # - minimal salah satu dari nama penerima atau isi pesan harus diisi
-    # - jika nama penerima kosong, isi pesan WAJIB diisi (tidak boleh hanya lagu/kategori)
-    if not recipient_name and not content:
+    # - minimal salah satu dari nama penerima, isi pesan, atau GIF harus diisi
+    # - jika nama penerima kosong, isi pesan atau GIF wajib diisi (tidak boleh hanya musik)
+    if not recipient_name and not content and not gif_url:
         if song_title or song_artist:
-            errors.append("Jika nama penerima kosong, isi pesan wajib diisi (tidak boleh hanya musik).")
+            errors.append("Jika nama penerima kosong, isi pesan atau pilih GIF terlebih dahulu (tidak boleh hanya musik).")
         else:
-            errors.append("Isi minimal nama penerima atau isi pesan.")
+            errors.append("Isi minimal nama penerima, isi pesan, atau pilih GIF.")
 
     if len(recipient_name) > Config.MAX_RECIPIENT_LENGTH:
         errors.append(f"Nama penerima maksimal {Config.MAX_RECIPIENT_LENGTH} karakter.")
@@ -187,6 +196,8 @@ def send_message():
         song_artwork=song_artwork,
         song_preview_url=song_preview_url,
         song_apple_url=song_apple_url,
+        gif_url=gif_url,
+        gif_title=gif_title,
         unlock_at=unlock_at_utc,
     )
 
@@ -237,6 +248,86 @@ def api_search_songs():
             ),
             502,
         )
+
+
+@main_bp.route("/api/gifs/search")
+def api_search_gifs():
+    """Proxy pencarian GIF GIPHY dengan pagination aman."""
+    query = (request.args.get("q") or "").strip()
+    if len(query) < 2:
+        return jsonify({"results": [], "page": 1, "limit": 12, "total": 0, "hasMore": False})
+
+    try:
+        page = int(request.args.get("page") or 1)
+    except ValueError:
+        page = 1
+
+    try:
+        limit = int(request.args.get("limit") or 12)
+    except ValueError:
+        limit = 12
+
+    try:
+        payload = search_gifs_paginated(query, page=page, limit=limit)
+        return jsonify(payload)
+    except RuntimeError as exc:
+        return jsonify({"results": [], "page": page, "limit": limit, "total": 0, "hasMore": False, "error": str(exc)}), 503
+    except requests.RequestException:
+        return (
+            jsonify(
+                {
+                    "results": [],
+                    "page": page,
+                    "limit": limit,
+                    "total": 0,
+                    "hasMore": False,
+                    "error": "Gagal terhubung ke layanan GIPHY. Coba lagi sebentar.",
+                }
+            ),
+            502,
+        )
+
+
+@main_bp.route("/api/gif-proxy")
+def api_gif_proxy():
+    """Proxy gambar GIF same-origin khusus domain resmi GIPHY agar bisa dirender ke PNG tanpa error CORS."""
+    target_url = (request.args.get("url") or "").strip()
+    if not is_allowed_giphy_url(target_url):
+        return jsonify({"error": "URL GIF tidak diizinkan."}), 400
+
+    try:
+        upstream = requests.get(
+            target_url,
+            headers={"User-Agent": "0000hz-gif-proxy/1.0"},
+            stream=True,
+            timeout=10,
+        )
+    except requests.RequestException:
+        return jsonify({"error": "Gagal memuat GIF."}), 502
+
+    if upstream.status_code != 200:
+        upstream.close()
+        return jsonify({"error": "GIF tidak tersedia."}), upstream.status_code
+
+    content_type = (upstream.headers.get("Content-Type") or "image/gif").split(";")[0].strip().lower()
+    if not content_type.startswith("image/"):
+        upstream.close()
+        return jsonify({"error": "Konten bukan gambar yang valid."}), 400
+
+    def generate():
+        try:
+            for chunk in upstream.iter_content(chunk_size=16384):
+                if chunk:
+                    yield chunk
+        finally:
+            upstream.close()
+
+    return Response(
+        stream_with_context(generate()),
+        status=200,
+        content_type=content_type,
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @main_bp.route("/api/recipients/suggest")

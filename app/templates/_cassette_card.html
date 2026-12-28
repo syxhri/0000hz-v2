@@ -61,6 +61,14 @@
                 <p class="message-text message-text-clamped">{{ msg.content }}</p>
             </div>
         {% endif %}
+        {% if not msg.is_locked and msg.has_gif %}
+            <div class="card-gif-wrap">
+                <img src="{{ msg.gif_url }}"
+                     alt="{{ msg.gif_title or 'GIF' }}"
+                     class="card-gif-img"
+                     loading="lazy">
+            </div>
+        {% endif %}
     </a>
 
     {% if not msg.is_locked and msg.has_song %}

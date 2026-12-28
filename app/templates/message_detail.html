@@ -94,6 +94,15 @@
                 </div>
             {% endif %}
 
+            {% if message.has_gif %}
+                <div class="detail-gif-wrap">
+                    <img src="{{ message.gif_url }}"
+                         alt="{{ message.gif_title or 'GIF' }}"
+                         class="detail-gif-img"
+                         id="detail-gif-img">
+                </div>
+            {% endif %}
+
             {% if message.has_song %}
                 <div class="detail-player detail-page-player" id="detail-player">
                     <div class="detail-song-top">
@@ -256,6 +265,9 @@
                     <span class="mono-text export-ratio-label">ELEMEN</span>
                     <div class="export-ratio-chips">
                         <button type="button" class="export-toggle-chip is-active" data-toggle-el="wave">Wave</button>
+                        {% if message.has_gif %}
+                            <button type="button" class="export-toggle-chip is-active" data-toggle-el="gif">GIF</button>
+                        {% endif %}
                         {% if message.has_song %}
                             <button type="button" class="export-toggle-chip is-active" data-toggle-el="song">Musik</button>
                         {% endif %}
@@ -311,6 +323,26 @@
                             <input type="range" id="sandbox-wave-opacity" min="0" max="200" value="100" step="10">
                         </label>
                     </div>
+                </div>
+
+                <!-- Sandbox Custom Font: Upload File (.ttf/.otf/.woff/.woff2) atau Direct HTTPS Link -->
+                <div class="export-sandbox-group">
+                    <div class="sandbox-head">
+                        <span class="mono-text export-ratio-label">CUSTOM FONT (RENDER)</span>
+                        <span class="mono-text custom-font-status" id="custom-font-status">Default (Lora)</span>
+                    </div>
+                    <div class="custom-font-controls">
+                        <label class="btn-ghost btn-sm custom-font-upload-btn">
+                            <input type="file" id="custom-font-file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" class="sr-only">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            <span>Upload Font</span>
+                        </label>
+                        <div class="custom-font-url-wrap">
+                            <input type="url" id="custom-font-url" class="hex-input custom-font-url-input mono-text" placeholder="https://.../font.woff2 atau Google Fonts">
+                            <button type="button" class="btn-ghost btn-sm mono-text" id="apply-font-url-btn">Pakai</button>
+                        </div>
+                    </div>
+                    <p class="field-hint">Mendukung `.ttf`, `.otf`, `.woff`, `.woff2` (maks 5 MB) dengan validasi signature file, atau tautan HTTPS langsung.</p>
                 </div>
             </div>
 

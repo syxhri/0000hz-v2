@@ -415,6 +415,155 @@
     }
 
     // =========================================================================
+    // 4b. Pencarian GIF GIPHY (Debounce + Pagination)
+    // =========================================================================
+    const gifSearchInput = document.getElementById("gif-search-input");
+    const gifStatusEl = document.getElementById("gif-search-status");
+    const gifGridEl = document.getElementById("gif-results-grid");
+    const gifPaginationEl = document.getElementById("gif-pagination");
+    const gifPrevBtn = document.getElementById("gif-prev-btn");
+    const gifNextBtn = document.getElementById("gif-next-btn");
+    const gifPageLabelEl = document.getElementById("gif-page-label");
+    const selectedGifBox = document.getElementById("selected-gif-box");
+    const selectedGifImg = document.getElementById("selected-gif-img");
+    const clearGifBtn = document.getElementById("clear-gif-btn");
+    const hiddenGifUrl = document.getElementById("gif_url");
+    const hiddenGifTitle = document.getElementById("gif_title");
+
+    let gifDebounce = null;
+    let gifAbort = null;
+    let gifQuery = "";
+    let gifPage = 1;
+    let gifHasMore = false;
+    const GIF_LIMIT = 12;
+
+    function selectGif(gif) {
+        if (hiddenGifUrl) hiddenGifUrl.value = gif.url || "";
+        if (hiddenGifTitle) hiddenGifTitle.value = gif.title || "GIF";
+        if (selectedGifImg) {
+            selectedGifImg.src = gif.url || "";
+            selectedGifImg.alt = gif.title || "GIF terpilih";
+        }
+        if (selectedGifBox) selectedGifBox.classList.remove("is-hidden");
+        if (gifGridEl) gifGridEl.replaceChildren();
+        if (gifPaginationEl) gifPaginationEl.classList.add("is-hidden");
+        if (gifStatusEl) gifStatusEl.textContent = "GIF dipilih.";
+    }
+
+    function clearSelectedGif() {
+        if (hiddenGifUrl) hiddenGifUrl.value = "";
+        if (hiddenGifTitle) hiddenGifTitle.value = "";
+        if (selectedGifImg) selectedGifImg.removeAttribute("src");
+        if (selectedGifBox) selectedGifBox.classList.add("is-hidden");
+        if (gifStatusEl) gifStatusEl.textContent = "";
+        if (gifSearchInput) gifSearchInput.focus();
+    }
+
+    if (clearGifBtn) {
+        clearGifBtn.addEventListener("click", clearSelectedGif);
+    }
+
+    function renderGifResults(gifs, meta) {
+        if (!gifGridEl) return;
+        gifGridEl.replaceChildren();
+        if (!gifs || !gifs.length) {
+            if (gifStatusEl) gifStatusEl.textContent = "GIF tidak ditemukan. Coba kata kunci lain.";
+            if (gifPaginationEl) gifPaginationEl.classList.add("is-hidden");
+            return;
+        }
+        if (gifStatusEl) gifStatusEl.textContent = "Pilih satu GIF:";
+
+        gifs.forEach(function (gif) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "gif-result-btn";
+            btn.setAttribute("role", "option");
+            btn.setAttribute("aria-label", gif.title || "Pilih GIF");
+            const img = document.createElement("img");
+            img.src = gif.url;
+            img.alt = gif.title || "GIF";
+            img.loading = "lazy";
+            btn.appendChild(img);
+            btn.addEventListener("click", function () {
+                selectGif(gif);
+            });
+            gifGridEl.appendChild(btn);
+        });
+
+        gifPage = meta.page || 1;
+        gifHasMore = Boolean(meta.hasMore);
+        if (gifPaginationEl && gifPrevBtn && gifNextBtn && gifPageLabelEl) {
+            gifPaginationEl.classList.toggle("is-hidden", gifPage <= 1 && !gifHasMore);
+            gifPrevBtn.disabled = gifPage <= 1;
+            gifNextBtn.disabled = !gifHasMore;
+            gifPageLabelEl.textContent = "Hal. " + gifPage;
+        }
+    }
+
+    async function performGifSearch(query, page) {
+        if (gifAbort) gifAbort.abort();
+        gifAbort = new AbortController();
+        gifQuery = query;
+        if (gifStatusEl) {
+            gifStatusEl.textContent = "Mencari GIF...";
+            gifStatusEl.classList.add("is-loading");
+        }
+        try {
+            const resp = await fetch(
+                "/api/gifs/search?q=" +
+                    encodeURIComponent(query) +
+                    "&page=" +
+                    encodeURIComponent(page) +
+                    "&limit=" +
+                    GIF_LIMIT,
+                { signal: gifAbort.signal, headers: { Accept: "application/json" } }
+            );
+            const data = await resp.json();
+            if (gifStatusEl) gifStatusEl.classList.remove("is-loading");
+            if (!resp.ok) {
+                if (gifGridEl) gifGridEl.replaceChildren();
+                if (gifPaginationEl) gifPaginationEl.classList.add("is-hidden");
+                if (gifStatusEl) gifStatusEl.textContent = data.error || "Gagal mencari GIF.";
+                return;
+            }
+            renderGifResults(data.results || [], data);
+        } catch (err) {
+            if (err.name === "AbortError") return;
+            if (gifStatusEl) {
+                gifStatusEl.classList.remove("is-loading");
+                gifStatusEl.textContent = "Tidak dapat terhubung ke layanan GIPHY.";
+            }
+        }
+    }
+
+    if (gifSearchInput) {
+        gifSearchInput.addEventListener("input", function () {
+            const q = gifSearchInput.value.trim();
+            window.clearTimeout(gifDebounce);
+            if (q.length < 2) {
+                if (gifGridEl) gifGridEl.replaceChildren();
+                if (gifPaginationEl) gifPaginationEl.classList.add("is-hidden");
+                if (gifStatusEl) gifStatusEl.textContent = q.length === 1 ? "Ketik minimal 2 huruf..." : "";
+                return;
+            }
+            gifDebounce = window.setTimeout(function () {
+                performGifSearch(q, 1);
+            }, 380);
+        });
+    }
+
+    if (gifPrevBtn) {
+        gifPrevBtn.addEventListener("click", function () {
+            if (gifQuery && gifPage > 1) performGifSearch(gifQuery, gifPage - 1);
+        });
+    }
+    if (gifNextBtn) {
+        gifNextBtn.addEventListener("click", function () {
+            if (gifQuery && gifHasMore) performGifSearch(gifQuery, gifPage + 1);
+        });
+    }
+
+    // =========================================================================
     // 5. Validasi Fleksibel Sebelum Kirim
     // =========================================================================
     const form = document.getElementById("send-message-form");
@@ -422,14 +571,15 @@
         form.addEventListener("submit", function (event) {
             const hasRecipient = recipientEl && recipientEl.value.trim().length > 0;
             const hasContent = contentEl && contentEl.value.trim().length > 0;
+            const hasGif = hiddenGifUrl && hiddenGifUrl.value.trim().length > 0;
             const hasSong =
                 hiddenTitle && hiddenArtist && hiddenTitle.value.trim() && hiddenArtist.value.trim();
 
-            if (!hasRecipient && !hasContent) {
+            if (!hasRecipient && !hasContent && !hasGif) {
                 event.preventDefault();
                 const msg = hasSong
-                    ? "Jika nama penerima kosong, isi pesan wajib diisi (tidak boleh hanya musik)."
-                    : "Isi minimal nama penerima atau isi pesan.";
+                    ? "Jika nama penerima kosong, isi pesan atau pilih GIF terlebih dahulu (tidak boleh hanya musik)."
+                    : "Isi minimal nama penerima, isi pesan, atau pilih GIF.";
                 if (inlineErrorEl) {
                     inlineErrorEl.textContent = msg;
                     inlineErrorEl.classList.remove("is-hidden");

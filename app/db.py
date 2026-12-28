@@ -105,6 +105,8 @@ def _create_tables(cursor) -> None:
             song_artwork VARCHAR(500) NOT NULL DEFAULT '',
             song_preview_url VARCHAR(500) NOT NULL DEFAULT '',
             song_apple_url VARCHAR(500) NOT NULL DEFAULT '',
+            gif_url VARCHAR(500) NOT NULL DEFAULT '',
+            gif_title VARCHAR(255) NOT NULL DEFAULT '',
             unlock_at TIMESTAMP NULL,
             is_hidden SMALLINT NOT NULL DEFAULT 0,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -120,6 +122,14 @@ def _create_tables(cursor) -> None:
     )
     cursor.execute(
         "CREATE INDEX IF NOT EXISTS idx_recipient ON messages (recipient_name)"
+    )
+
+    # Migrasi aman untuk database lama agar kolom GIF tersedia
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS gif_url VARCHAR(500) NOT NULL DEFAULT ''"
+    )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS gif_title VARCHAR(255) NOT NULL DEFAULT ''"
     )
 
     # Backfill public_id bagi pesan lama yang belum memilikinya
@@ -404,9 +414,16 @@ def serialize_message_for_public(
         else {"apple_music_url": "", "spotify_url": "", "yt_music_url": ""}
     )
     preview_url = sanitize_http_url(row.get("song_preview_url") or "") if has_song else ""
+    gif_url = sanitize_http_url(row.get("gif_url") or "")
+    gif_title = (row.get("gif_title") or "").strip()[:120]
+    has_gif = bool(gif_url)
     base.update({
         "content": (row.get("content") or "").strip(),
         "has_song": has_song,
+        "has_gif": has_gif,
+        "gif_url": gif_url,
+        "gif_title": gif_title,
+        "gif_proxy_url": f"/api/gif-proxy?url={quote(gif_url, safe='')}" if has_gif else "",
         "song_title": song_title,
         "song_artist": song_artist,
         "song_artwork": sanitize_http_url(row.get("song_artwork") or "") if has_song else "",
@@ -441,6 +458,7 @@ def list_public_messages(search: str = "", category: str = "") -> list[dict]:
         SELECT id, public_id, recipient_name, content, category,
                song_track_id, song_title, song_artist,
                song_artwork, song_preview_url, song_apple_url,
+               gif_url, gif_title,
                unlock_at, created_at
         FROM messages
         WHERE {where_sql}
@@ -528,6 +546,7 @@ def get_public_message_by_id(message_id: int) -> dict | None:
                 SELECT id, public_id, recipient_name, content, category,
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
+                       gif_url, gif_title,
                        unlock_at, created_at
                 FROM messages
                 WHERE id = %s AND is_hidden = 0
@@ -558,6 +577,7 @@ def get_public_message_by_public_id(public_id: str) -> dict | None:
                 SELECT id, public_id, recipient_name, content, category,
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
+                       gif_url, gif_title,
                        unlock_at, created_at
                 FROM messages
                 WHERE public_id = %s AND is_hidden = 0
@@ -584,6 +604,8 @@ def create_message(
     song_artwork: str,
     song_preview_url: str,
     song_apple_url: str,
+    gif_url: str = "",
+    gif_title: str = "",
     unlock_at,
 ) -> str:
     """Menyimpan pesan baru ke PostgreSQL/Supabase dengan public_id unik."""
@@ -599,8 +621,9 @@ def create_message(
                             public_id, recipient_name, content, category,
                             song_track_id, song_title, song_artist,
                             song_artwork, song_preview_url, song_apple_url,
+                            gif_url, gif_title,
                             unlock_at, created_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             public_id,
@@ -613,6 +636,8 @@ def create_message(
                             sanitize_http_url(song_artwork),
                             sanitize_http_url(song_preview_url),
                             sanitize_http_url(song_apple_url),
+                            sanitize_http_url(gif_url),
+                            (gif_title or "").strip()[:120],
                             unlock_at,
                             now_utc_naive(),
                         ),

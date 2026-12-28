@@ -310,7 +310,7 @@
     let storyBgMode = false; // Saat true, canvas luar tetap 9:16 (1080x1920) & card mengikuti rasio
     let cardThemeMode = "auto"; // "auto" | "dark" | "light"
     let cardAlign = "left"; // "left" | "center"
-    const exportElements = { wave: true, song: true, link: true, date: true };
+    const exportElements = { wave: true, gif: true, song: true, link: true, date: true };
     const sandbox = {
         bgHex: "",
         cardHex: "",
@@ -319,6 +319,58 @@
         cardRadius: 38,
         waveOpacity: 100,
     };
+
+    // Custom Font state (client-side only, validated for security)
+    const MAX_FONT_BYTES = 5 * 1024 * 1024; // 5 MB
+    const ALLOWED_FONT_EXT = /\.(ttf|otf|woff|woff2)$/i;
+    let customFontFamily = "";
+    let activeFontLinkEl = null;
+
+    function validateFontMagicBytes(buffer) {
+        if (!buffer || buffer.byteLength < 4) return false;
+        const b = new Uint8Array(buffer, 0, 4);
+        // TTF: 00 01 00 00  | 'true' (74 72 75 65)
+        const isTtf = (b[0] === 0x00 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x00) ||
+                      (b[0] === 0x74 && b[1] === 0x72 && b[2] === 0x75 && b[3] === 0x65);
+        // OTF: 'OTTO' (4F 54 54 4F)
+        const isOtf = b[0] === 0x4f && b[1] === 0x54 && b[2] === 0x54 && b[3] === 0x4f;
+        // WOFF: 'wOFF' (77 4F 46 46)
+        const isWoff = b[0] === 0x77 && b[1] === 0x4f && b[2] === 0x46 && b[3] === 0x46;
+        // WOFF2: 'wOF2' (77 4F 46 32)
+        const isWoff2 = b[0] === 0x77 && b[1] === 0x4f && b[2] === 0x46 && b[3] === 0x32;
+        return isTtf || isOtf || isWoff || isWoff2;
+    }
+
+    function isSafeFontUrl(rawUrl) {
+        try {
+            const u = new URL(String(rawUrl || "").trim());
+            if (u.protocol !== "https:") return false;
+            const host = u.hostname.toLowerCase();
+            if (
+                host === "localhost" ||
+                host === "127.0.0.1" ||
+                host === "::1" ||
+                /^10\./.test(host) ||
+                /^192\.168\./.test(host) ||
+                /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+            ) {
+                return false;
+            }
+            if (host === "fonts.googleapis.com" && u.pathname.startsWith("/css")) {
+                return true;
+            }
+            return ALLOWED_FONT_EXT.test(u.pathname);
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function getMessageFontCss(fontSize) {
+        if (customFontFamily) {
+            return "400 " + fontSize + "px '" + customFontFamily + "', 'Lora', Georgia, serif";
+        }
+        return "400 " + fontSize + "px 'Lora', Georgia, serif";
+    }
 
     function isValidHex(val) {
         return /^#[0-9a-fA-F]{6}$/.test(String(val || "").trim());
@@ -441,8 +493,11 @@
         const innerW = width - pad * 2;
 
         const hasSong = !msg.is_locked && msg.has_song && exportElements.song;
+        const hasGif = !msg.is_locked && msg.has_gif && exportElements.gif;
+        const gifBoxH = hasGif ? (isSquare ? 180 : isTall ? 300 : 230) : 0;
+        const gifGap = hasGif ? (isTall ? 46 : 32) : 0;
         const songBoxH = hasSong ? (isSquare ? 138 : isTall ? 228 : 166) : 0;
-        const songGap = hasSong ? (isTall ? 72 : 44) : 0;
+        const songGap = hasSong ? (isTall ? 64 : 42) : 0;
         const footerAreaH = exportElements.link || exportElements.date
             ? (isSquare ? 156 : isTall ? 236 : 184)
             : 56;
@@ -466,12 +521,13 @@
                 targetCardH -
                 (useStoryBg ? 0 : baseMargin * 2) -
                 headerAreaH -
+                (gifBoxH + gifGap) -
                 (songBoxH + songGap) -
                 footerAreaH -
                 180;
             if (rawContent) {
                 for (let attempt = 0; attempt < 18; attempt++) {
-                    probe.font = "400 " + msgFontSize + "px 'Lora', Georgia, serif";
+                    probe.font = getMessageFontCss(msgFontSize);
                     contentLines = wrapText(probe, rawContent, innerW);
                     if (contentLines.length * lineHeight <= innerAvailH || msgFontSize <= 22) break;
                     msgFontSize -= 2;
@@ -481,10 +537,16 @@
         } else {
             const MAX_H = 1520;
             const MIN_H = 1040;
-            const chromeH = headerAreaH + (songBoxH + songGap) + footerAreaH + 170 + (useStoryBg ? 0 : baseMargin * 2);
+            const chromeH =
+                headerAreaH +
+                (gifBoxH + gifGap) +
+                (songBoxH + songGap) +
+                footerAreaH +
+                170 +
+                (useStoryBg ? 0 : baseMargin * 2);
             if (rawContent) {
                 for (let attempt = 0; attempt < 14; attempt++) {
-                    probe.font = "400 " + msgFontSize + "px 'Lora', Georgia, serif";
+                    probe.font = getMessageFontCss(msgFontSize);
                     contentLines = wrapText(probe, rawContent, innerW);
                     const needed = chromeH + contentLines.length * lineHeight;
                     if (needed <= MAX_H) {
@@ -660,7 +722,11 @@
         const recFontSize = Math.round((isTall ? 90 : isSquare ? 54 : 66) * Math.min(1.2, Math.max(0.82, fontMult)));
         const recBlockH = 38 + recFontSize + 40;
         const quoteBlockH = contentLines.length ? 58 + contentLines.length * lineHeight : 0;
-        const totalGroupH = recBlockH + quoteBlockH + (hasSong ? songGap + songBoxH : 0);
+        const totalGroupH =
+            recBlockH +
+            quoteBlockH +
+            (hasGif ? gifGap + gifBoxH : 0) +
+            (hasSong ? songGap + songBoxH : 0);
 
         let midY = centerStartY + Math.max(0, (centerEndY - centerStartY - totalGroupH) * (isTall ? 0.44 : 0.4));
 
@@ -707,7 +773,7 @@
             ctx.fillText("“", isCentered ? anchorX : pad - 6, midY + 14);
 
             midY += isSquare ? 26 : isTall ? 42 : 34;
-            ctx.font = "400 " + msgFontSize + "px 'Lora', Georgia, serif";
+            ctx.font = getMessageFontCss(msgFontSize);
             ctx.fillStyle = fgSecondary;
             contentLines.forEach(function (line) {
                 ctx.fillText(line, anchorX, midY);
@@ -715,6 +781,32 @@
             });
         }
         ctx.restore();
+
+        // === GIF (Jika ada dan diaktifkan pada sandbox export) ===
+        if (hasGif) {
+            const gifSrc = msg.gif_proxy_url || msg.gif_url;
+            const gifImg = await loadArtworkImage(gifSrc);
+            const gifTopY = midY + gifGap - 14;
+            const drawH = gifBoxH;
+            let drawW = innerW;
+            if (gifImg && gifImg.naturalWidth && gifImg.naturalHeight) {
+                const ratio = gifImg.naturalWidth / gifImg.naturalHeight;
+                drawW = Math.min(innerW, Math.round(drawH * ratio));
+            }
+            const gifX = isCentered ? Math.round((width - drawW) / 2) : pad;
+
+            ctx.save();
+            drawRoundRect(ctx, gifX, gifTopY, drawW, drawH, Math.min(26, cardRadius));
+            ctx.clip();
+            if (gifImg) {
+                ctx.drawImage(gifImg, gifX, gifTopY, drawW, drawH);
+            } else {
+                ctx.fillStyle = "rgba(" + fgRgb + ", 0.08)";
+                ctx.fillRect(gifX, gifTopY, drawW, drawH);
+            }
+            ctx.restore();
+            midY = gifTopY + drawH;
+        }
 
         // === KARTU LAGU ===
         if (hasSong) {
@@ -1051,6 +1143,99 @@
         });
     }
 
+    const customFontFileInput = document.getElementById("custom-font-file");
+    const customFontUrlInput = document.getElementById("custom-font-url");
+    const applyFontUrlBtn = document.getElementById("apply-font-url-btn");
+    const customFontStatusEl = document.getElementById("custom-font-status");
+
+    if (customFontFileInput) {
+        customFontFileInput.addEventListener("change", async function () {
+            const file = customFontFileInput.files && customFontFileInput.files[0];
+            if (!file) return;
+            if (!ALLOWED_FONT_EXT.test(file.name)) {
+                if (customFontStatusEl) customFontStatusEl.textContent = "Format harus .ttf/.otf/.woff/.woff2";
+                customFontFileInput.value = "";
+                return;
+            }
+            if (file.size > MAX_FONT_BYTES) {
+                if (customFontStatusEl) customFontStatusEl.textContent = "Ukuran font maks 5 MB";
+                customFontFileInput.value = "";
+                return;
+            }
+            try {
+                const buf = await file.arrayBuffer();
+                if (!validateFontMagicBytes(buf)) {
+                    if (customFontStatusEl) customFontStatusEl.textContent = "File font tidak valid / ditolak";
+                    customFontFileInput.value = "";
+                    return;
+                }
+                const family = "ZeroHzCustomFont_" + Date.now();
+                const face = new FontFace(family, buf);
+                await face.load();
+                document.fonts.add(face);
+                customFontFamily = family;
+                if (customFontStatusEl) customFontStatusEl.textContent = file.name.slice(0, 22);
+                renderMessagePng().catch(function () {});
+            } catch (_) {
+                if (customFontStatusEl) customFontStatusEl.textContent = "Gagal memuat file font";
+            }
+        });
+    }
+
+    if (applyFontUrlBtn && customFontUrlInput) {
+        applyFontUrlBtn.addEventListener("click", async function () {
+            const url = customFontUrlInput.value.trim();
+            if (!url) {
+                customFontFamily = "";
+                if (customFontStatusEl) customFontStatusEl.textContent = "Default (Lora)";
+                renderMessagePng().catch(function () {});
+                return;
+            }
+            if (!isSafeFontUrl(url)) {
+                if (customFontStatusEl) customFontStatusEl.textContent = "Gunakan URL HTTPS font valid";
+                return;
+            }
+            try {
+                const parsed = new URL(url);
+                if (parsed.hostname.toLowerCase() === "fonts.googleapis.com") {
+                    const famParam = parsed.searchParams.get("family") || "";
+                    const famName = famParam.split(":")[0].replace(/\+/g, " ").trim();
+                    if (!famName) {
+                        if (customFontStatusEl) customFontStatusEl.textContent = "URL Google Fonts tidak valid";
+                        return;
+                    }
+                    if (activeFontLinkEl && activeFontLinkEl.parentNode) {
+                        activeFontLinkEl.parentNode.removeChild(activeFontLinkEl);
+                    }
+                    const link = document.createElement("link");
+                    link.rel = "stylesheet";
+                    link.href = url;
+                    link.crossOrigin = "anonymous";
+                    document.head.appendChild(link);
+                    activeFontLinkEl = link;
+                    await new Promise(function (resolve) {
+                        link.onload = resolve;
+                        link.onerror = resolve;
+                        window.setTimeout(resolve, 1500);
+                    });
+                    customFontFamily = famName.replace(/['"]/g, "");
+                    if (customFontStatusEl) customFontStatusEl.textContent = customFontFamily.slice(0, 22);
+                    renderMessagePng().catch(function () {});
+                } else {
+                    const family = "ZeroHzUrlFont_" + Date.now();
+                    const face = new FontFace(family, "url(" + url + ")");
+                    await face.load();
+                    document.fonts.add(face);
+                    customFontFamily = family;
+                    if (customFontStatusEl) customFontStatusEl.textContent = "Font URL aktif";
+                    renderMessagePng().catch(function () {});
+                }
+            } catch (_) {
+                if (customFontStatusEl) customFontStatusEl.textContent = "Gagal memuat font dari URL";
+            }
+        });
+    }
+
     if (resetSandboxBtn) {
         resetSandboxBtn.addEventListener("click", function () {
             sandbox.bgHex = "";
@@ -1059,6 +1244,10 @@
             sandbox.fontScale = 100;
             sandbox.cardRadius = 38;
             sandbox.waveOpacity = 100;
+            customFontFamily = "";
+            if (customFontFileInput) customFontFileInput.value = "";
+            if (customFontUrlInput) customFontUrlInput.value = "";
+            if (customFontStatusEl) customFontStatusEl.textContent = "Default (Lora)";
             if (colorBgHex) colorBgHex.value = "";
             if (colorCardHex) colorCardHex.value = "";
             if (colorTextHex) colorTextHex.value = "";
