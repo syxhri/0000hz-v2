@@ -729,35 +729,37 @@
         const probe = document.createElement("canvas").getContext("2d");
 
         if (hasFixedRatio) {
-            const innerAvailH =
+            const innerAvailH = Math.max(
+                100,
                 targetCardH -
-                (useStoryBg ? 0 : baseMargin * 2) -
-                headerAreaH -
-                (gifBoxH + gifGap) -
-                (songBoxH + songGap) -
-                footerAreaH -
-                180;
+                    (useStoryBg ? 0 : baseMargin * 2) -
+                    headerAreaH -
+                    (gifBoxH + gifGap) -
+                    (songBoxH + songGap) -
+                    footerAreaH -
+                    240
+            );
             if (rawContent) {
-                for (let attempt = 0; attempt < 18; attempt++) {
+                for (let attempt = 0; attempt < 22; attempt++) {
                     probe.font = getMessageFontCss(msgFontSize);
                     contentLines = wrapText(probe, rawContent, innerW);
-                    if (contentLines.length * lineHeight <= innerAvailH || msgFontSize <= 22) break;
+                    if (contentLines.length * lineHeight <= innerAvailH || msgFontSize <= 18) break;
                     msgFontSize -= 2;
-                    lineHeight = Math.round(msgFontSize * 1.38);
+                    lineHeight = Math.round(msgFontSize * 1.36);
                 }
             }
         } else {
-            const MAX_H = hasGif && hasSong ? 1720 : 1520;
-            const MIN_H = hasGif && hasSong ? 1280 : 1040;
+            const MAX_H = hasGif && hasSong ? 1860 : 1620;
+            const MIN_H = hasGif && hasSong ? 1320 : 1060;
             const chromeH =
                 headerAreaH +
                 (gifBoxH + gifGap) +
                 (songBoxH + songGap) +
                 footerAreaH +
-                240 +
+                300 +
                 (useStoryBg ? 0 : baseMargin * 2);
             if (rawContent) {
-                for (let attempt = 0; attempt < 14; attempt++) {
+                for (let attempt = 0; attempt < 18; attempt++) {
                     probe.font = getMessageFontCss(msgFontSize);
                     contentLines = wrapText(probe, rawContent, innerW);
                     const needed = chromeH + contentLines.length * lineHeight;
@@ -765,12 +767,12 @@
                         targetCardH = Math.max(MIN_H, needed);
                         break;
                     }
-                    if (msgFontSize <= 24) {
+                    if (msgFontSize <= 20) {
                         targetCardH = MAX_H;
                         break;
                     }
-                    msgFontSize -= 3;
-                    lineHeight = Math.round(msgFontSize * 1.4);
+                    msgFontSize -= 2;
+                    lineHeight = Math.round(msgFontSize * 1.36);
                     targetCardH = MAX_H;
                 }
             } else {
@@ -1062,9 +1064,10 @@
             midY = gifTopY + drawH;
         }
 
-        // === KARTU LAGU (Jarak aman di bawah GIF/pesan agar tidak pernah menumpuk!) ===
+        // === KARTU LAGU (Dipastikan tidak pernah menembus garis divider footer!) ===
         if (hasSong) {
-            const songTopY = midY + songGap;
+            const maxSongTopY = footerTopY - songBoxH - 28;
+            const songTopY = Math.max(centerStartY, Math.min(midY + songGap, maxSongTopY));
             const artImg = await loadArtworkImage(msg.song_artwork);
             drawWithTransform("song", pad, songTopY, innerW, songBoxH, function () {
                 ctx.save();
