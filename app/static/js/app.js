@@ -1115,23 +1115,26 @@
     const dialTrack = document.getElementById("dial-ruler-track");
     if (dialNeedle && !reduceMotion) {
         let ticking = false;
+        function updateDialNeedle() {
+            const maxScroll = Math.max(
+                1,
+                document.documentElement.scrollHeight - window.innerHeight
+            );
+            const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+            const trackW = dialTrack ? dialTrack.getBoundingClientRect().width : 600;
+            const maxTravel = Math.max(80, Math.min(200, trackW * 0.24));
+            // Di paling atas (ratio=0) tepat di 00.00 (0px), lalu bergerak mulus ke kanan-kiri saat scroll
+            const shift = Math.sin(ratio * Math.PI * 2) * maxTravel;
+            dialNeedle.style.transform = "translateX(" + shift.toFixed(1) + "px)";
+            ticking = false;
+        }
+        updateDialNeedle();
         window.addEventListener(
             "scroll",
             function () {
                 if (ticking) return;
                 ticking = true;
-                window.requestAnimationFrame(function () {
-                    const maxScroll = Math.max(
-                        1,
-                        document.documentElement.scrollHeight - window.innerHeight
-                    );
-                    const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-                    const trackW = dialTrack ? dialTrack.getBoundingClientRect().width : 600;
-                    const maxTravel = Math.max(90, Math.min(340, trackW * 0.42));
-                    const shift = (ratio - 0.5) * maxTravel;
-                    dialNeedle.style.transform = "translateX(" + shift.toFixed(1) + "px)";
-                    ticking = false;
-                });
+                window.requestAnimationFrame(updateDialNeedle);
             },
             { passive: true }
         );

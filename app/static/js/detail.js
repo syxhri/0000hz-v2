@@ -451,17 +451,17 @@
             ctx.fillRect(0, 0, width, height);
         }
 
-        // Kartu utama berbingkai ganda
-        const cardX = 50;
-        const cardY = 50;
-        const cardW = width - 100;
-        const cardH = height - 100;
+        // Kartu utama minimalis tanpa outline kasar (hanya soft shadow elegan)
+        const cardX = 56;
+        const cardY = 56;
+        const cardW = width - 112;
+        const cardH = height - 112;
 
         ctx.save();
-        ctx.shadowColor = light ? "rgba(17,17,20,0.1)" : "rgba(0,0,0,0.68)";
-        ctx.shadowBlur = 44;
-        ctx.shadowOffsetY = 16;
-        drawRoundRect(ctx, cardX, cardY, cardW, cardH, 36);
+        ctx.shadowColor = light ? "rgba(17,17,20,0.09)" : "rgba(0,0,0,0.65)";
+        ctx.shadowBlur = 54;
+        ctx.shadowOffsetY = 20;
+        drawRoundRect(ctx, cardX, cardY, cardW, cardH, 38);
         const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
         cardGrad.addColorStop(0, cardFillA);
         cardGrad.addColorStop(1, cardFillB);
@@ -469,15 +469,13 @@
         ctx.fill();
         ctx.restore();
 
-        drawRoundRect(ctx, cardX, cardY, cardW, cardH, 36);
-        ctx.strokeStyle = fxMode === "beat" ? fgPrimary : borderOuter;
-        ctx.lineWidth = fxMode === "beat" ? 3.5 : 2;
-        ctx.stroke();
-
-        drawRoundRect(ctx, cardX + 14, cardY + 14, cardW - 28, cardH - 28, 26);
-        ctx.strokeStyle = borderInner;
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
+        // Aksen halus khusus mode Beat (tanpa outline tegas mengganggu)
+        if (fxMode === "beat") {
+            drawRoundRect(ctx, cardX + 20, cardY + 20, cardW - 40, cardH - 40, 24);
+            ctx.strokeStyle = light ? "rgba(17,17,20,0.08)" : "rgba(255,255,255,0.08)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
 
         // Artwork gelombang di dalam kartu mengikuti waveStyle pilihan pengguna (Silk / Ocean / Orb / Line)
         ctx.save();
@@ -688,8 +686,8 @@
             });
         }
 
-        // Footer Prominent Share Link Banner agar sangat kelihatan saat dibagikan!
-        const footTop = height - 206;
+        // Footer minimalis & estetik: link jelas terbaca tanpa kotak hitam/putih mencolok
+        const footTop = height - 196;
         ctx.strokeStyle = borderInner;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -698,29 +696,23 @@
         ctx.stroke();
 
         const shortLink = shareUrl.replace(/^https?:\/\//, "");
-        const bannerY = footTop + 26;
-        const bannerH = 74;
-        drawRoundRect(ctx, pad, bannerY, innerW, bannerH, 20);
+        const drawLink = shortLink.length > 50 ? shortLink.slice(0, 49) + "…" : shortLink;
+
+        ctx.font = "500 15px 'JetBrains Mono', monospace";
+        ctx.fillStyle = fgMuted;
+        ctx.fillText("TAUTAN PESAN", pad, footTop + 44);
+
+        ctx.font = "600 22px 'JetBrains Mono', monospace";
         ctx.fillStyle = fgPrimary;
-        ctx.fill();
+        ctx.fillText(drawLink, pad, footTop + 78);
 
-        ctx.font = "600 15px 'JetBrains Mono', monospace";
-        ctx.fillStyle = light ? "rgba(255,255,255,0.72)" : "rgba(11,11,13,0.68)";
-        ctx.fillText("BUKA PESAN LENGKAP DI:", pad + 28, bannerY + 29);
-
-        ctx.font = "700 24px 'JetBrains Mono', monospace";
-        ctx.fillStyle = light ? "#ffffff" : "#0b0b0d";
-        const drawLink = shortLink.length > 46 ? shortLink.slice(0, 45) + "…" : shortLink;
-        ctx.fillText(drawLink, pad + 28, bannerY + 58);
-
-        // Baris metadata bawah: barcode kecil + tanggal
         ctx.font = "500 17px 'JetBrains Mono', monospace";
         ctx.fillStyle = fgMuted;
-        ctx.fillText(msg.created_at_display || "00.00 Hz", pad, footTop + 132);
+        ctx.fillText(msg.created_at_display || "00.00 Hz", pad, footTop + 122);
 
         const rightTag = "00.00 HZ · " + waveStyle.toUpperCase();
         const rtW = ctx.measureText(rightTag).width;
-        ctx.fillText(rightTag, width - pad - rtW, footTop + 132);
+        ctx.fillText(rightTag, width - pad - rtW, footTop + 122);
 
         const dataUrl = off.toDataURL("image/png");
         const blob = await new Promise(function (resolve) {
@@ -751,7 +743,45 @@
             (msg.recipient_name ? "Untuk " + msg.recipient_name + " — " : "") +
             "Pesan di 00.00 Hz";
 
-        // Coba Web Share API dengan lampiran file gambar PNG (jangan duplikasi shareUrl di dalam text!)
+        // Tombol platform spesifik langsung mengarah ke tujuan masing-masing (tidak dibajak native share!)
+        if (platformHint === "whatsapp") {
+            const waUrl = "https://wa.me/?text=" + encodeURIComponent(baseText + "\n" + shareUrl);
+            window.open(waUrl, "_blank", "noopener,noreferrer");
+            setShareStatus("Dibuka di WhatsApp. Unduh PNG bila ingin melampirkan gambar.");
+            return true;
+        }
+        if (platformHint === "x") {
+            const xUrl =
+                "https://twitter.com/intent/tweet?text=" +
+                encodeURIComponent(baseText) +
+                "&url=" +
+                encodeURIComponent(shareUrl);
+            window.open(xUrl, "_blank", "noopener,noreferrer");
+            setShareStatus("Dibuka di X. Unduh PNG untuk melampirkan gambar.");
+            return true;
+        }
+        if (platformHint === "instagram") {
+            if (downloadLink) downloadLink.click();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl).catch(function () {});
+            }
+            setShareStatus(
+                "Gambar PNG diunduh & tautan disalin. Buka Instagram untuk unggah ke Story atau Feed."
+            );
+            return true;
+        }
+        if (platformHint === "tiktok") {
+            if (downloadLink) downloadLink.click();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl).catch(function () {});
+            }
+            setShareStatus(
+                "Gambar PNG diunduh & tautan disalin. Buka TikTok untuk unggah gambar."
+            );
+            return true;
+        }
+
+        // Hanya tombol "Bagikan Gambar" (native) yang memakai Web Share API dengan file PNG
         if (lastBlob && navigator.share && navigator.canShare) {
             try {
                 const file = new File([lastBlob], fileName, { type: "image/png" });
@@ -770,38 +800,6 @@
             }
         }
 
-        // Fallback per platform (hanya satu link!)
-        const encodedWa = encodeURIComponent(baseText + "\n" + shareUrl);
-        const encodedUrl = encodeURIComponent(shareUrl);
-
-        if (platformHint === "whatsapp") {
-            window.open("https://wa.me/?text=" + encodedWa, "_blank", "noopener,noreferrer");
-            setShareStatus("Tautan dibuka di WhatsApp. Unduh PNG jika ingin melampirkan gambar.");
-            return true;
-        }
-        if (platformHint === "x") {
-            window.open(
-                "https://twitter.com/intent/tweet?text=" +
-                    encodeURIComponent(baseText) +
-                    "&url=" +
-                    encodedUrl,
-                "_blank",
-                "noopener,noreferrer"
-            );
-            setShareStatus("Tautan dibuka di X. Unduh PNG untuk melampirkan gambar.");
-            return true;
-        }
-        if (platformHint === "instagram" || platformHint === "tiktok") {
-            if (downloadLink) downloadLink.click();
-            setShareStatus(
-                "Gambar PNG diunduh. Unggah langsung ke " +
-                    (platformHint === "instagram" ? "Instagram Story / Feed" : "TikTok") +
-                    "."
-            );
-            return true;
-        }
-
-        // Fallback default: unduh gambar + salin tautan
         if (downloadLink) downloadLink.click();
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(shareUrl).catch(function () {});
