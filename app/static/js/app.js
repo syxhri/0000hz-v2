@@ -1112,6 +1112,7 @@
     }
 
     const dialNeedle = document.getElementById("dial-needle");
+    const dialTrack = document.getElementById("dial-ruler-track");
     if (dialNeedle && !reduceMotion) {
         let ticking = false;
         window.addEventListener(
@@ -1124,7 +1125,10 @@
                         1,
                         document.documentElement.scrollHeight - window.innerHeight
                     );
-                    const shift = (Math.min(1, window.scrollY / maxScroll) - 0.5) * 6;
+                    const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+                    const trackW = dialTrack ? dialTrack.getBoundingClientRect().width : 600;
+                    const maxTravel = Math.max(90, Math.min(340, trackW * 0.42));
+                    const shift = (ratio - 0.5) * maxTravel;
                     dialNeedle.style.transform = "translateX(" + shift.toFixed(1) + "px)";
                     ticking = false;
                 });

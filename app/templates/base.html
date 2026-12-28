@@ -9,7 +9,9 @@
     <script>
         (function () {
             try {
-                var t = localStorage.getItem("hz_theme") || "dark";
+                var savedTheme = localStorage.getItem("hz_theme");
+                var sysLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+                var t = (savedTheme === "light" || savedTheme === "dark") ? savedTheme : (sysLight ? "light" : "dark");
                 var fx = localStorage.getItem("hz_fx_mode") || "aura";
                 var ws = localStorage.getItem("hz_wave_style") || "silk";
                 if (["aura", "beat", "studio", "off"].indexOf(fx) === -1) fx = "aura";
