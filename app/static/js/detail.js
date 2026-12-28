@@ -1748,8 +1748,8 @@
         const candidates = [
             { mime: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: "mp4" },
             { mime: "video/mp4", ext: "mp4" },
-            { mime: "video/webm;codecs=vp9,opus", ext: "webm" },
             { mime: "video/webm;codecs=vp8,opus", ext: "webm" },
+            { mime: "video/webm;codecs=vp9,opus", ext: "webm" },
             { mime: "video/webm", ext: "webm" },
         ];
         if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) {
@@ -1881,15 +1881,8 @@
             try { recAudio.pause(); } catch (_) {}
             if (recorder.state === "recording") {
                 try {
-                    recorder.requestData();
-                    window.setTimeout(function () {
-                        if (recorder.state !== "inactive") {
-                            try { recorder.stop(); } catch (_) {}
-                        }
-                    }, 120);
-                } catch (_) {
-                    try { recorder.stop(); } catch (_) {}
-                }
+                    recorder.stop();
+                } catch (_) {}
             }
             if (stopVideoBtn) stopVideoBtn.classList.add("is-hidden");
         }
@@ -1979,7 +1972,8 @@
             drawFrame();
             // Beri waktu 1 frame awal ter-paint agar frame pertama tidak pernah hitam di mobile
             await new Promise(function (r) { window.setTimeout(r, 80); });
-            recorder.start(1000);
+            // Start TANPA timeslice agar file MP4/WebM utuh & memiliki header/metadata lengkap untuk galeri & aplikasi lain
+            recorder.start();
             await recAudio.play();
             frameTimer = window.setInterval(drawFrame, Math.round(1000 / recFps));
             safetyTimer = window.setTimeout(finishRecording, 32000);
