@@ -5,7 +5,7 @@
 {% block content %}
 <section class="admin-header reveal-item">
     <div>
-        <p class="mono-text intro-kicker">MODERASI PESAN · 00.00 Hz</p>
+        <p class="mono-text intro-kicker">MODERASI PESAN · 00.00 Hz · {{ current_admin | upper }}</p>
         <h1 class="page-title">Panel Admin</h1>
     </div>
 
@@ -20,6 +20,53 @@
     <div class="stat-inline"><strong>{{ stats.visible }}</strong> Tayang</div>
     <div class="stat-inline"><strong>{{ stats.hidden }}</strong> Tersembunyi</div>
     <div class="stat-inline"><strong>{{ stats.locked }}</strong> Terjadwal</div>
+</section>
+
+<!-- Kelola Admin Baru -->
+<section class="admin-manage-box reveal-item" aria-label="Kelola akun admin">
+    <div class="admin-manage-head">
+        <div>
+            <p class="mono-text intro-kicker">AKSES MODERASI</p>
+            <h2 class="admin-section-title">Kelola Admin</h2>
+        </div>
+    </div>
+
+    <form method="post" action="{{ url_for('admin.add_admin') }}" class="admin-add-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text"
+               name="username"
+               placeholder="Username baru (min. 3 huruf)"
+               minlength="3"
+               maxlength="40"
+               required>
+        <input type="password"
+               name="password"
+               placeholder="Kata sandi (min. 6 karakter)"
+               minlength="6"
+               required>
+        <button type="submit" class="btn-primary btn-sm">Tambah Admin</button>
+    </form>
+
+    {% if admins %}
+        <div class="admin-accounts-list">
+            {% for adm in admins %}
+                <div class="admin-account-row mono-text">
+                    <div>
+                        <strong class="admin-account-name">{{ adm.username }}</strong>
+                        <span class="admin-account-meta">· dibuat oleh {{ adm.created_by }} · {{ adm.created_at_display }}</span>
+                    </div>
+                    <form method="post"
+                          action="{{ url_for('admin.remove_admin', admin_id=adm.id) }}"
+                          onsubmit="return confirm('Hapus akun admin {{ adm.username }}?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-danger btn-sm">Hapus</button>
+                    </form>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="field-hint">Belum ada admin tambahan. Saat ini hanya akun utama (Owner / ADMIN_PASSWORD) yang aktif.</p>
+    {% endif %}
 </section>
 
 <section class="admin-list" aria-label="Daftar seluruh pesan">
@@ -45,12 +92,16 @@
                         {% endif %}
                     </div>
 
-                    <h2 class="admin-recipient">Untuk: {{ msg.recipient_name }}</h2>
-                    <p class="admin-content">{{ msg.content }}</p>
-                    <p class="admin-song">Lagu: <strong>{{ msg.song_title }}</strong> — {{ msg.song_artist }}</p>
+                    <h2 class="admin-recipient">Untuk: {{ msg.recipient_name if msg.recipient_name else "Tanpa Nama" }}</h2>
+                    {% if msg.content %}
+                        <p class="admin-content">{{ msg.content }}</p>
+                    {% endif %}
+                    {% if msg.song_title %}
+                        <p class="admin-song">Lagu: <strong>{{ msg.song_title }}</strong> — {{ msg.song_artist }}</p>
+                    {% endif %}
 
-                    {% if msg.sender_fingerprint or msg.sender_browser or msg.sender_ip %}
-                        <div class="admin-sender-meta mono-text" title="{{ msg.sender_user_agent }}">
+                    <div class="admin-sender-meta mono-text" {% if msg.sender_user_agent %}title="{{ msg.sender_user_agent }}"{% endif %}>
+                        {% if msg.sender_fingerprint or msg.sender_browser or msg.sender_ip %}
                             {% if msg.sender_fingerprint %}
                                 <span class="sender-pill">ID: {{ msg.sender_fingerprint }}</span>
                             {% endif %}
@@ -63,8 +114,10 @@
                             {% if msg.sender_language %}
                                 <span>· {{ msg.sender_language }}</span>
                             {% endif %}
-                        </div>
-                    {% endif %}
+                        {% else %}
+                            <span>Metadata pengirim belum tersedia (pesan lama)</span>
+                        {% endif %}
+                    </div>
                 </div>
 
                 <div class="admin-row-actions">

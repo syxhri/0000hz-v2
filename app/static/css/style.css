@@ -4463,3 +4463,131 @@ html[data-theme="light"][data-fx-mode="studio"] body[data-audio-state="playing"]
     font-weight: 600;
     letter-spacing: 0.05em;
 }
+
+
+/* --- Kelola Admin Panel & Light Theme Overrides Lengkap untuk Admin --- */
+.admin-manage-box {
+    margin: 1.5rem 0 2rem;
+    padding: 1.25rem;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--white-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.admin-section-title {
+    margin: 0.15rem 0 0;
+    font-size: 1.2rem;
+    color: var(--white-pure);
+}
+
+.admin-add-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 0.65rem;
+    align-items: center;
+}
+
+.admin-add-form input {
+    width: 100%;
+    padding: 0.6rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-input);
+    color: var(--white-pure);
+    font-size: 0.88rem;
+}
+
+.admin-accounts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.admin-account-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.62rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--bg-elevated);
+    font-size: 0.78rem;
+}
+
+.admin-account-name {
+    color: var(--white-pure);
+}
+
+.admin-account-meta {
+    color: var(--ash);
+    margin-left: 0.25rem;
+}
+
+@media (max-width: 639px) {
+    .admin-add-form {
+        grid-template-columns: 1fr;
+    }
+    .admin-account-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+/* Light Mode Lengkap untuk Halaman Admin & Login */
+html[data-theme="light"] .admin-stats-strip,
+html[data-theme="light"] .admin-manage-box,
+html[data-theme="light"] .admin-account-row {
+    border-color: rgba(17, 17, 20, 0.14);
+}
+
+html[data-theme="light"] .admin-manage-box {
+    background: rgba(17, 17, 20, 0.03);
+}
+
+html[data-theme="light"] .admin-account-row {
+    background: #ffffff;
+}
+
+html[data-theme="light"] .stat-inline,
+html[data-theme="light"] .admin-row-meta,
+html[data-theme="light"] .admin-song,
+html[data-theme="light"] .admin-account-meta,
+html[data-theme="light"] .admin-sender-meta,
+html[data-theme="light"] .auth-desc {
+    color: #52525e !important;
+}
+
+html[data-theme="light"] .stat-inline strong,
+html[data-theme="light"] .admin-recipient,
+html[data-theme="light"] .admin-content,
+html[data-theme="light"] .admin-section-title,
+html[data-theme="light"] .admin-account-name,
+html[data-theme="light"] .auth-title {
+    color: #111114 !important;
+}
+
+html[data-theme="light"] .status-pill {
+    border-color: rgba(17, 17, 20, 0.22) !important;
+    color: #141418 !important;
+    background: rgba(17, 17, 20, 0.05) !important;
+}
+
+html[data-theme="light"] .status-visible {
+    background: #141418 !important;
+    color: #ffffff !important;
+    border-color: #141418 !important;
+}
+
+html[data-theme="light"] .sender-pill {
+    background: #141418 !important;
+    color: #ffffff !important;
+    border-color: #141418 !important;
+}
+
+html[data-theme="light"] .admin-sender-meta {
+    border-top-color: rgba(17, 17, 20, 0.14);
+}

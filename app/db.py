@@ -6,6 +6,7 @@ import time
 from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
 import psycopg2
 from psycopg2.extras import RealDictCursor
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.config import Config
 from app.itunes import build_music_links
@@ -147,6 +148,19 @@ def _create_tables(cursor) -> None:
     )
     cursor.execute(
         "ALTER TABLE messages ADD COLUMN IF NOT EXISTS sender_fingerprint VARCHAR(64) NOT NULL DEFAULT ''"
+    )
+
+    # Tabel akun admin tambahan (disimpan dengan hash password aman)
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS admins (
+            id SERIAL PRIMARY KEY,
+            username VARCHAR(40) NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            created_by VARCHAR(40) NOT NULL DEFAULT 'owner',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
     )
 
     # Backfill public_id bagi pesan lama yang belum memilikinya
@@ -769,6 +783,99 @@ def delete_message(message_id: int) -> bool:
                 "DELETE FROM messages WHERE id = %s",
                 (message_id,),
             )
+            affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
+
+
+def list_admins() -> list[dict]:
+    """Mengambil daftar akun admin tambahan untuk panel kelola admin."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, username, created_by, created_at
+                FROM admins
+                ORDER BY created_at DESC, id DESC
+                """
+            )
+            rows = cursor.fetchall()
+    finally:
+        conn.close()
+
+    return [
+        {
+            "id": row["id"],
+            "username": row["username"],
+            "created_by": row.get("created_by") or "owner",
+            "created_at_display": format_wita_display(row.get("created_at")),
+        }
+        for row in rows
+    ]
+
+
+def create_admin_account(username: str, password: str, created_by: str = "owner") -> tuple[bool, str]:
+    """Membuat akun admin baru dengan hash password Werkzeug."""
+    clean_user = (username or "").strip().lower()
+    if len(clean_user) < 3 or len(clean_user) > 40:
+        return False, "Username admin harus 3–40 karakter."
+    if not all(ch.isalnum() or ch in ("_", "-", ".") for ch in clean_user):
+        return False, "Username hanya boleh berisi huruf, angka, titik, garis bawah, atau strip."
+    if len(password or "") < 6:
+        return False, "Kata sandi admin minimal 6 karakter."
+
+    pw_hash = generate_password_hash(password)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO admins (username, password_hash, created_by, created_at)
+                VALUES (%s, %s, %s, %s)
+                """,
+                (clean_user, pw_hash, (created_by or "owner")[:40], now_utc_naive()),
+            )
+        conn.commit()
+        return True, f"Admin '{clean_user}' berhasil ditambahkan."
+    except psycopg2.IntegrityError:
+        conn.rollback()
+        return False, f"Username '{clean_user}' sudah terdaftar."
+    finally:
+        conn.close()
+
+
+def verify_db_admin(username: str, password: str) -> str | None:
+    """Memverifikasi login admin dari tabel admins. Mengembalikan username jika valid."""
+    clean_user = (username or "").strip().lower()
+    if not clean_user or not password:
+        return None
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT username, password_hash FROM admins WHERE username = %s",
+                (clean_user,),
+            )
+            row = cursor.fetchone()
+    finally:
+        conn.close()
+
+    if not row:
+        return None
+    if check_password_hash(row["password_hash"], password):
+        return row["username"]
+    return None
+
+
+def delete_admin_account(admin_id: int) -> bool:
+    """Menghapus akun admin tambahan berdasarkan ID."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("DELETE FROM admins WHERE id = %s", (admin_id,))
             affected = cursor.rowcount
         conn.commit()
         return affected > 0

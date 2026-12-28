@@ -1,4 +1,4 @@
-"""Rute admin: login, moderasi (sembunyikan/tampilkan & hapus pesan), dan logout."""
+"""Rute admin: login (owner .env / multi-admin DB), moderasi pesan, dan kelola akun admin."""
 
 from flask import (
     Blueprint,
@@ -12,9 +12,13 @@ from flask import (
 )
 
 from app.db import (
+    create_admin_account,
+    delete_admin_account,
     delete_message,
+    list_admins,
     list_all_messages_for_admin,
     toggle_message_visibility,
+    verify_db_admin,
 )
 from app.security import admin_required, verify_admin_password
 
@@ -23,14 +27,28 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 @admin_bp.route("/login", methods=["GET", "POST"])
 def login():
-    """Halaman masuk admin menggunakan password dari variabel lingkungan .env."""
+    """Halaman masuk admin menggunakan ADMIN_PASSWORD (.env) atau akun admin tambahan di database."""
     if session.get("is_admin"):
         return redirect(url_for("admin.dashboard"))
 
     if request.method == "POST":
+        username = (request.form.get("username") or "").strip().lower()
         password = request.form.get("password") or ""
         expected = current_app.config.get("ADMIN_PASSWORD", "")
 
+        # 1. Jika username diisi (bukan owner), verifikasi ke tabel admins di database
+        if username and username != "owner":
+            matched = verify_db_admin(username, password)
+            if matched:
+                session.clear()
+                session["is_admin"] = True
+                session["admin_username"] = matched
+                flash(f"Berhasil masuk sebagai admin '{matched}'.", "success")
+                return redirect(url_for("admin.dashboard"))
+            flash("Username atau kata sandi admin salah.", "error")
+            return render_template("admin_login.html"), 401
+
+        # 2. Default / owner: verifikasi ke ADMIN_PASSWORD dari environment variable
         if not expected:
             flash("ADMIN_PASSWORD belum dikonfigurasi pada file .env.", "error")
             return render_template("admin_login.html"), 500
@@ -38,6 +56,7 @@ def login():
         if verify_admin_password(password, expected):
             session.clear()
             session["is_admin"] = True
+            session["admin_username"] = "owner"
             flash("Berhasil masuk ke panel admin.", "success")
             return redirect(url_for("admin.dashboard"))
 
@@ -50,14 +69,17 @@ def login():
 @admin_bp.route("/")
 @admin_required
 def dashboard():
-    """Panel moderasi pesan untuk menyembunyikan, menampilkan, atau menghapus pesan."""
+    """Panel moderasi pesan & pengelolaan akun admin."""
     messages = list_all_messages_for_admin()
+    admins = list_admins()
     total = len(messages)
     hidden_count = sum(1 for m in messages if m["is_hidden"])
     locked_count = sum(1 for m in messages if m["is_locked"])
     return render_template(
         "admin.html",
         messages=messages,
+        admins=admins,
+        current_admin=session.get("admin_username", "owner"),
         stats={
             "total": total,
             "visible": total - hidden_count,
@@ -65,6 +87,31 @@ def dashboard():
             "locked": locked_count,
         },
     )
+
+
+@admin_bp.route("/admins/tambah", methods=["POST"])
+@admin_required
+def add_admin():
+    """Menambahkan akun admin baru ke database."""
+    username = (request.form.get("username") or "").strip().lower()
+    password = request.form.get("password") or ""
+    creator = session.get("admin_username", "owner")
+
+    ok, msg = create_admin_account(username, password, created_by=creator)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("admin.dashboard"))
+
+
+@admin_bp.route("/admins/<int:admin_id>/hapus", methods=["POST"])
+@admin_required
+def remove_admin(admin_id: int):
+    """Menghapus akun admin tambahan."""
+    deleted = delete_admin_account(admin_id)
+    if deleted:
+        flash("Akun admin berhasil dihapus.", "success")
+    else:
+        flash("Akun admin tidak ditemukan.", "error")
+    return redirect(url_for("admin.dashboard"))
 
 
 @admin_bp.route("/pesan/<int:message_id>/sembunyikan", methods=["POST"])

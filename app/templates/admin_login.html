@@ -7,11 +7,20 @@
     <p class="mono-text intro-kicker">PANEL ADMIN</p>
     <h1 class="auth-title">Masuk Admin</h1>
     <p class="auth-desc">
-        Masukkan kata sandi admin untuk memoderasi, menyembunyikan, atau menghapus pesan.
+        Kosongkan username jika masuk sebagai <strong>Owner</strong> (memakai kata sandi utama), atau isi username admin tambahan.
     </p>
 
     <form method="post" action="{{ url_for('admin.login') }}" class="auth-form" id="admin-login-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field-group">
+            <label for="admin-username">Username <span class="opt-tag mono-text">OPSIONAL</span></label>
+            <input type="text"
+                   id="admin-username"
+                   name="username"
+                   autocomplete="username"
+                   placeholder="Kosongkan untuk Owner...">
+        </div>
 
         <div class="field-group">
             <label for="admin-password">Kata Sandi Admin</label>
