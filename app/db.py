@@ -163,6 +163,50 @@ def _create_tables(cursor) -> None:
         """
     )
 
+    # Kolom balasan anonim (NGL) & jumlah views pada tabel messages
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS allow_replies SMALLINT NOT NULL DEFAULT 0"
+    )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_token VARCHAR(64) NOT NULL DEFAULT ''"
+    )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS views_count INTEGER NOT NULL DEFAULT 0"
+    )
+
+    # Tabel balasan anonim per frekuensi
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS message_replies (
+            id SERIAL PRIMARY KEY,
+            message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            content TEXT NOT NULL,
+            replier_token VARCHAR(64) NOT NULL DEFAULT '',
+            sender_ip VARCHAR(64) NOT NULL DEFAULT '',
+            sender_user_agent VARCHAR(500) NOT NULL DEFAULT '',
+            sender_browser VARCHAR(120) NOT NULL DEFAULT '',
+            sender_language VARCHAR(80) NOT NULL DEFAULT '',
+            sender_fingerprint VARCHAR(64) NOT NULL DEFAULT '',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_replies_msg ON message_replies (message_id, created_at)"
+    )
+
+    # Tabel pelacak views anti-spam (1 view per orang per 3 menit)
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS message_views (
+            message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            viewer_key VARCHAR(64) NOT NULL,
+            last_viewed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (message_id, viewer_key)
+        )
+        """
+    )
+
     # Backfill public_id bagi pesan lama yang belum memilikinya
     cursor.execute("SELECT id FROM messages WHERE public_id IS NULL OR public_id = ''")
     missing_rows = cursor.fetchall()
@@ -428,6 +472,9 @@ def serialize_message_for_public(
         "channel_code": cat_meta["code"],
         "is_locked": is_locked,
         "is_capsule": unlock_at is not None,
+        "allow_replies": bool(row.get("allow_replies")),
+        "views_count": int(row.get("views_count") or 0),
+        "replies_count": int(row.get("replies_count") or 0),
         "created_at_display": format_wita_display(row.get("created_at")),
         "created_at_iso": to_utc_iso(row.get("created_at")),
     }
@@ -504,6 +551,8 @@ def list_public_messages(
                song_track_id, song_title, song_artist,
                song_artwork, song_preview_url, song_apple_url,
                gif_url, gif_title,
+               allow_replies, views_count,
+               (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                unlock_at, created_at
         FROM messages
         WHERE {where_sql}
@@ -622,6 +671,8 @@ def get_public_message_by_id(message_id: int) -> dict | None:
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
                        gif_url, gif_title,
+                       allow_replies, views_count,
+                       (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                        unlock_at, created_at
                 FROM messages
                 WHERE id = %s AND is_hidden = 0
@@ -653,6 +704,8 @@ def get_public_message_by_public_id(public_id: str) -> dict | None:
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
                        gif_url, gif_title,
+                       allow_replies, views_count,
+                       (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                        unlock_at, created_at
                 FROM messages
                 WHERE public_id = %s AND is_hidden = 0
@@ -686,6 +739,8 @@ def create_message(
     sender_browser: str = "",
     sender_language: str = "",
     sender_fingerprint: str = "",
+    allow_replies: bool = False,
+    reply_token: str = "",
     unlock_at,
 ) -> str:
     """Menyimpan pesan baru ke PostgreSQL/Supabase dengan public_id unik."""
@@ -704,8 +759,9 @@ def create_message(
                             gif_url, gif_title,
                             sender_ip, sender_user_agent, sender_browser,
                             sender_language, sender_fingerprint,
+                            allow_replies, reply_token,
                             unlock_at, created_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             public_id,
@@ -725,6 +781,8 @@ def create_message(
                             (sender_browser or "").strip()[:120],
                             (sender_language or "").strip()[:80],
                             (sender_fingerprint or "").strip()[:64],
+                            1 if allow_replies else 0,
+                            (reply_token or "").strip()[:64],
                             unlock_at,
                             now_utc_naive(),
                         ),
@@ -739,23 +797,58 @@ def create_message(
         conn.close()
 
 
-def list_all_messages_for_admin() -> list[dict]:
-    """Mengambil seluruh pesan (termasuk yang tersembunyi) untuk halaman moderasi admin."""
+def list_all_messages_for_admin(
+    search: str = "",
+    status: str = "",
+    category: str = "",
+) -> list[dict]:
+    """Mengambil seluruh pesan dengan filter pencarian, status, dan kategori untuk halaman admin."""
+    clauses: list[str] = []
+    params: list = []
+
+    cleaned_search = (search or "").strip()
+    if cleaned_search:
+        clauses.append(
+            "(recipient_name ILIKE %s OR content ILIKE %s OR song_title ILIKE %s OR sender_fingerprint ILIKE %s OR sender_ip ILIKE %s OR sender_browser ILIKE %s)"
+        )
+        like = f"%{cleaned_search}%"
+        params.extend([like, like, like, like, like, like])
+
+    cleaned_cat = (category or "").strip().lower()[:Config.MAX_CATEGORY_LENGTH]
+    if cleaned_cat:
+        clauses.append("category = %s")
+        params.append(cleaned_cat)
+
+    cleaned_status = (status or "").strip().lower()
+    if cleaned_status == "visible":
+        clauses.append("is_hidden = 0")
+    elif cleaned_status == "hidden":
+        clauses.append("is_hidden = 1")
+    elif cleaned_status == "locked":
+        clauses.append("unlock_at IS NOT NULL AND unlock_at > %s")
+        params.append(now_utc_naive())
+    elif cleaned_status == "replies":
+        clauses.append("allow_replies = 1")
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    sql = f"""
+        SELECT id, public_id, recipient_name, content, category,
+               song_title, song_artist, unlock_at,
+               is_hidden, created_at,
+               allow_replies, views_count,
+               (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
+               sender_ip, sender_user_agent, sender_browser,
+               sender_language, sender_fingerprint
+        FROM messages
+        {where_sql}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 200
+    """
+
     conn = get_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT id, recipient_name, content, category,
-                       song_title, song_artist, unlock_at,
-                       is_hidden, created_at,
-                       sender_ip, sender_user_agent, sender_browser,
-                       sender_language, sender_fingerprint
-                FROM messages
-                ORDER BY created_at DESC, id DESC
-                LIMIT 200
-                """
-            )
+            cursor.execute(sql, tuple(params))
             rows = cursor.fetchall()
     finally:
         conn.close()
@@ -768,6 +861,7 @@ def list_all_messages_for_admin() -> list[dict]:
         cat_meta = _resolve_category_meta(row.get("category") or "", None)
         items.append({
             "id": row["id"],
+            "public_id": row.get("public_id") or str(row["id"]),
             "recipient_name": row["recipient_name"],
             "content": row["content"],
             "category": row["category"],
@@ -777,6 +871,9 @@ def list_all_messages_for_admin() -> list[dict]:
             "is_hidden": bool(row["is_hidden"]),
             "is_locked": is_locked,
             "is_capsule": unlock_at is not None,
+            "allow_replies": bool(row.get("allow_replies")),
+            "views_count": int(row.get("views_count") or 0),
+            "replies_count": int(row.get("replies_count") or 0),
             "unlock_at_display": format_wita_display(unlock_at) if unlock_at else "",
             "unlock_at_iso": to_utc_iso(unlock_at) if unlock_at else "",
             "created_at_display": format_wita_display(row.get("created_at")),
@@ -788,6 +885,206 @@ def list_all_messages_for_admin() -> list[dict]:
             "sender_fingerprint": row.get("sender_fingerprint") or "",
         })
     return items
+
+
+def register_message_view(
+    public_id: str,
+    viewer_key: str,
+    cooldown_seconds: int = 180,
+) -> tuple[int, bool] | None:
+    """Mencatat 1 view per pengunjung per cooldown (default 3 menit)."""
+    cleaned = (public_id or "").strip().lower()[:24]
+    vkey = (viewer_key or "").strip()[:64]
+    if not cleaned or not vkey:
+        return None
+
+    now = now_utc_naive()
+    cutoff = now - timedelta(seconds=cooldown_seconds)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, views_count FROM messages WHERE public_id = %s AND is_hidden = 0",
+                (cleaned,),
+            )
+            msg_row = cursor.fetchone()
+            if not msg_row:
+                return None
+
+            msg_id = msg_row["id"]
+            current_views = int(msg_row.get("views_count") or 0)
+
+            cursor.execute(
+                "SELECT last_viewed_at FROM message_views WHERE message_id = %s AND viewer_key = %s",
+                (msg_id, vkey),
+            )
+            seen = cursor.fetchone()
+            if seen and seen.get("last_viewed_at") and seen["last_viewed_at"] > cutoff:
+                return current_views, False
+
+            cursor.execute(
+                """
+                INSERT INTO message_views (message_id, viewer_key, last_viewed_at)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (message_id, viewer_key)
+                DO UPDATE SET last_viewed_at = EXCLUDED.last_viewed_at
+                """,
+                (msg_id, vkey, now),
+            )
+            cursor.execute(
+                "UPDATE messages SET views_count = COALESCE(views_count, 0) + 1 WHERE id = %s RETURNING views_count",
+                (msg_id,),
+            )
+            updated = cursor.fetchone()
+        conn.commit()
+        return int((updated or {}).get("views_count") or (current_views + 1)), True
+    finally:
+        conn.close()
+
+
+def create_reply(
+    public_id: str,
+    content: str,
+    replier_token: str,
+    sender_meta: dict[str, str] | None = None,
+) -> tuple[bool, str]:
+    """Menyimpan balasan anonim untuk pesan dengan allow_replies=1."""
+    cleaned_pid = (public_id or "").strip().lower()[:24]
+    cleaned_text = (content or "").strip()
+    if not cleaned_text:
+        return False, "Isi balasan wajib diisi."
+    if len(cleaned_text) > Config.MAX_REPLY_LENGTH:
+        return False, f"Isi balasan maksimal {Config.MAX_REPLY_LENGTH} karakter."
+
+    meta = sender_meta or {}
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, allow_replies, unlock_at FROM messages WHERE public_id = %s AND is_hidden = 0",
+                (cleaned_pid,),
+            )
+            msg = cursor.fetchone()
+            if not msg:
+                return False, "Pesan tidak ditemukan."
+            if not msg.get("allow_replies"):
+                return False, "Pesan ini tidak mengaktifkan fitur balasan."
+            if msg.get("unlock_at") and now_utc_naive() < msg["unlock_at"]:
+                return False, "Pesan masih terjadwal dan belum dapat dibalas."
+
+            cursor.execute(
+                """
+                INSERT INTO message_replies (
+                    message_id, content, replier_token,
+                    sender_ip, sender_user_agent, sender_browser,
+                    sender_language, sender_fingerprint, created_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    msg["id"],
+                    cleaned_text,
+                    (replier_token or "").strip()[:64],
+                    (meta.get("sender_ip") or "")[:64],
+                    (meta.get("sender_user_agent") or "")[:500],
+                    (meta.get("sender_browser") or "")[:120],
+                    (meta.get("sender_language") or "")[:80],
+                    (meta.get("sender_fingerprint") or "")[:64],
+                    now_utc_naive(),
+                ),
+            )
+        conn.commit()
+        return True, "Balasan berhasil dikirim."
+    finally:
+        conn.close()
+
+
+def list_my_replies_for_message(message_id: int, replier_token: str) -> list[dict]:
+    """Mengambil semua balasan milik pembalas tertentu saja untuk satu pesan."""
+    token = (replier_token or "").strip()[:64]
+    if not token:
+        return []
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, content, created_at
+                FROM message_replies
+                WHERE message_id = %s AND replier_token = %s
+                ORDER BY created_at DESC, id DESC
+                """,
+                (message_id, token),
+            )
+            rows = cursor.fetchall()
+    finally:
+        conn.close()
+
+    return [
+        {
+            "id": r["id"],
+            "content": r["content"],
+            "created_at_display": format_wita_display(r.get("created_at")),
+            "created_at_iso": to_utc_iso(r.get("created_at")),
+        }
+        for r in rows
+    ]
+
+
+def get_message_reply_inbox(public_id: str, reply_token: str) -> tuple[dict | None, list[dict]]:
+    """Memverifikasi link rahasia pengirim lalu mengembalikan pesan + seluruh balasannya."""
+    cleaned_pid = (public_id or "").strip().lower()[:24]
+    cleaned_tok = (reply_token or "").strip()[:64]
+    if not cleaned_pid or not cleaned_tok:
+        return None, []
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            custom_code_map = _build_custom_code_map(cursor)
+            cursor.execute(
+                """
+                SELECT id, public_id, recipient_name, content, category,
+                       song_track_id, song_title, song_artist,
+                       song_artwork, song_preview_url, song_apple_url,
+                       gif_url, gif_title,
+                       allow_replies, reply_token, views_count,
+                       (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
+                       unlock_at, created_at
+                FROM messages
+                WHERE public_id = %s AND is_hidden = 0
+                """,
+                (cleaned_pid,),
+            )
+            msg_row = cursor.fetchone()
+            if not msg_row or not msg_row.get("allow_replies"):
+                return None, []
+            stored_tok = (msg_row.get("reply_token") or "").strip()
+            if not stored_tok or stored_tok != cleaned_tok:
+                return None, []
+
+            cursor.execute(
+                """
+                SELECT id, content, created_at
+                FROM message_replies
+                WHERE message_id = %s
+                ORDER BY created_at DESC, id DESC
+                """,
+                (msg_row["id"],),
+            )
+            reply_rows = cursor.fetchall()
+    finally:
+        conn.close()
+
+    replies = [
+        {
+            "id": r["id"],
+            "content": r["content"],
+            "created_at_display": format_wita_display(r.get("created_at")),
+            "created_at_iso": to_utc_iso(r.get("created_at")),
+        }
+        for r in reply_rows
+    ]
+    return serialize_message_for_public(msg_row, custom_code_map), replies
 
 
 def toggle_message_visibility(message_id: int) -> bool | None:

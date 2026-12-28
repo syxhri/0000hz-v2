@@ -1445,6 +1445,7 @@ body[data-audio-state="playing"] #wave-audio-state {
 .studio-form input[type="password"],
 .studio-form input[type="datetime-local"],
 .studio-form textarea,
+.auth-form input[type="text"],
 .auth-form input[type="password"] {
     width: 100%;
     padding: 0.72rem 0.85rem;
@@ -4809,4 +4810,268 @@ html[data-theme="light"] .marquee-mini-text {
     max-height: 420px;
     border-radius: 10px;
     background: #000000;
+}
+
+
+/* --- Eye Toggle View Curtain, NGL Replies, Inbox & Admin Filters --- */
+.card-secret-wrap {
+    position: relative;
+}
+
+.card-secret-wrap.is-concealed .card-secret-content {
+    filter: blur(11px);
+    opacity: 0.25;
+    pointer-events: none;
+    user-select: none;
+}
+
+.card-secret-curtain {
+    display: none;
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    color: var(--silver);
+    pointer-events: none;
+}
+
+.card-secret-wrap.is-concealed .card-secret-curtain {
+    display: flex;
+}
+
+.marquee-mini-secret.is-concealed .marquee-mini-text {
+    filter: blur(6px);
+    opacity: 0.35;
+    user-select: none;
+}
+
+.marquee-mini-foot {
+    margin-top: 0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.66rem;
+    color: var(--silver);
+}
+
+.card-foot-left,
+.card-foot-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.eye-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.24rem 0.56rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--silver);
+    font-size: 0.7rem;
+    cursor: pointer;
+    transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.eye-toggle-btn-sm {
+    padding: 0.16rem 0.42rem;
+    font-size: 0.64rem;
+}
+
+.eye-toggle-btn:hover,
+.eye-toggle-btn[aria-pressed="true"] {
+    color: var(--white-pure);
+    border-color: var(--white-pure);
+    background: var(--white-soft);
+}
+
+.eye-toggle-btn .hz-eye-open {
+    display: none;
+}
+
+.eye-toggle-btn[aria-pressed="true"] .hz-eye-closed {
+    display: none;
+}
+
+.eye-toggle-btn[aria-pressed="true"] .hz-eye-open {
+    display: block;
+}
+
+.card-reply-cue {
+    color: var(--white-pure);
+    font-weight: 600;
+    transition: opacity 0.16s ease;
+}
+
+.card-reply-cue:hover {
+    opacity: 0.75;
+}
+
+.reply-mode-toggle {
+    margin-bottom: 1.1rem;
+    padding-bottom: 1.1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+/* Detail Reply Section & Private Inbox */
+.detail-reply-section,
+.inbox-links-box {
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--bg-cassette);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+}
+
+.inbox-warning {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--silver);
+}
+
+.inbox-link-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.inbox-link-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: var(--ash);
+}
+
+.inbox-link-copy-wrap {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.inbox-link-input {
+    width: 100%;
+    padding: 0.56rem 0.8rem;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-input);
+    color: var(--white-pure);
+    font-size: 0.78rem;
+}
+
+.inbox-count-tag {
+    font-size: 0.74rem;
+    color: var(--silver);
+    letter-spacing: 0.1em;
+}
+
+.reply-form textarea {
+    width: 100%;
+    padding: 0.78rem 0.9rem;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-input);
+    color: var(--white-pure);
+    font-size: 0.95rem;
+    resize: vertical;
+}
+
+.reply-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 0.65rem;
+}
+
+.my-replies-wrap,
+.replies-list-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.replies-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.reply-item-card {
+    padding: 1rem 1.15rem;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--white-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.reply-item-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.68rem;
+    color: var(--ash);
+    letter-spacing: 0.08em;
+}
+
+.reply-item-text {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 0.98rem;
+    color: var(--white);
+    white-space: pre-wrap;
+}
+
+/* Admin Search & Filter Bar */
+.admin-filter-box {
+    margin-bottom: 1.5rem;
+}
+
+.admin-filter-form {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto auto;
+    gap: 0.6rem;
+    align-items: center;
+}
+
+.admin-filter-form input[type="search"],
+.admin-filter-form select {
+    padding: 0.58rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-input);
+    color: var(--white-pure);
+    font-size: 0.84rem;
+}
+
+html[data-theme="light"] .detail-reply-section,
+html[data-theme="light"] .inbox-links-box {
+    background: #ffffff;
+    border-color: rgba(17, 17, 20, 0.12);
+}
+
+html[data-theme="light"] .reply-item-card {
+    background: rgba(17, 17, 20, 0.035);
+    border-color: rgba(17, 17, 20, 0.1);
+}
+
+html[data-theme="light"] .reply-item-text {
+    color: #141418;
+}
+
+@media (max-width: 720px) {
+    .admin-filter-form {
+        grid-template-columns: 1fr;
+    }
+    .inbox-link-copy-wrap {
+        flex-direction: column;
+        align-items: stretch;
+    }
 }

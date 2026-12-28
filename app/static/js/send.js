@@ -26,9 +26,9 @@
     function updateCounter() {
         if (!contentEl || !counterEl) return;
         const len = contentEl.value.length;
-        counterEl.textContent = len + " / 500";
-        counterEl.classList.toggle("is-warn", len >= 440 && len < 500);
-        counterEl.classList.toggle("is-limit", len >= 500);
+        counterEl.textContent = len + " / 1500";
+        counterEl.classList.toggle("is-warn", len >= 1350 && len < 1500);
+        counterEl.classList.toggle("is-limit", len >= 1500);
     }
 
     function syncOptionalHints() {

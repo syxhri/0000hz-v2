@@ -85,12 +85,12 @@
         <div class="field-group">
             <div class="label-row">
                 <label for="content">Isi Pesan <span class="opt-tag mono-text" id="content-req-label">OPSIONAL</span></label>
-                <span class="char-counter mono-text" id="char-counter">0 / 500</span>
+                <span class="char-counter mono-text" id="char-counter">0 / 1500</span>
             </div>
             <textarea id="content"
                       name="content"
                       rows="5"
-                      maxlength="500"
+                      maxlength="1500"
                       placeholder="Tulis pesanmu di sini...">{{ form_data.get('content', '') }}</textarea>
         </div>
     </div>
@@ -193,6 +193,18 @@
     <!-- Bagian 4 -->
     <div class="form-section reveal-item">
         <div class="section-head mono-text">04 / JADWAL BUKA (OPSIONAL)</div>
+
+        <label class="capsule-toggle reply-mode-toggle">
+            <input type="checkbox"
+                   id="allow_replies"
+                   name="allow_replies"
+                   {% if form_data.get('allow_replies') %}checked{% endif %}>
+            <span class="toggle-switch" aria-hidden="true"></span>
+            <span class="toggle-copy">
+                <strong>Aktifkan balasan anonim (mode NGL)</strong>
+                <span>Pengunjung dapat membalas pesan ini berkali-kali. Setelah terkirim, kamu akan mendapat <strong>tautan rahasia</strong> untuk melihat &amp; mengexport semua balasan ke PNG.</span>
+            </span>
+        </label>
 
         <label class="capsule-toggle">
             <input type="checkbox"

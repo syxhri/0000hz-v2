@@ -1,6 +1,7 @@
 """Rute publik: beranda, detail pesan terpisah, kirim pesan, pencarian lagu dengan pagination, dan API kapsul waktu."""
 
 from datetime import timedelta
+import secrets
 from flask import (
     Blueprint,
     Response,
@@ -10,6 +11,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     stream_with_context,
     url_for,
 )
@@ -19,10 +21,14 @@ from app.config import Config
 from app.db import (
     count_public_messages,
     create_message,
+    create_reply,
+    get_message_reply_inbox,
     get_public_message_by_id,
     get_public_message_by_public_id,
+    list_my_replies_for_message,
     list_public_categories,
     list_public_messages,
+    register_message_view,
     suggest_recipients,
 )
 from app.giphy import is_allowed_giphy_url, search_gifs_paginated
@@ -76,17 +82,74 @@ def index():
 
 @main_bp.route("/p/<string:public_id>")
 def view_message(public_id: str):
-    """Halaman khusus untuk membuka detail satu pesan secara langsung (bukan popup)."""
+    """Halaman khusus untuk membuka detail satu pesan secara langsung + form balasan anonim (NGL)."""
     message = get_public_message_by_public_id(public_id)
     if not message:
         abort(404)
 
+    replier_token = session.get("replier_token") or ""
+    my_replies = (
+        list_my_replies_for_message(message["id"], replier_token)
+        if message.get("allow_replies") and not message.get("is_locked") and replier_token
+        else []
+    )
     share_url = url_for("main.view_message", public_id=message["public_id"], _external=True)
     return render_template(
         "message_detail.html",
         message=message,
         share_url=share_url,
+        my_replies=my_replies,
+        max_reply_length=Config.MAX_REPLY_LENGTH,
     )
+
+
+@main_bp.route("/p/<string:public_id>/balas", methods=["POST"])
+def post_reply(public_id: str):
+    """Mengirim balasan anonim (bisa berkali-kali) untuk frekuensi yang mengaktifkan mode NGL."""
+    content = (request.form.get("reply_content") or "").strip()
+    if "replier_token" not in session or not session["replier_token"]:
+        session["replier_token"] = secrets.token_urlsafe(16)
+    replier_token = session["replier_token"]
+
+    sender_meta = extract_sender_metadata(request)
+    ok, feedback = create_reply(public_id, content, replier_token, sender_meta)
+    flash(feedback, "success" if ok else "error")
+    return redirect(url_for("main.view_message", public_id=public_id) + "#bagian-balasan")
+
+
+@main_bp.route("/p/<string:public_id>/balasan/<string:reply_token>")
+def view_reply_inbox(public_id: str, reply_token: str):
+    """Halaman rahasia milik pengirim untuk melihat & mengexport semua balasan untuk pesannya."""
+    message, replies = get_message_reply_inbox(public_id, reply_token)
+    if not message:
+        abort(404)
+
+    share_url = url_for("main.view_message", public_id=message["public_id"], _external=True)
+    inbox_url = url_for(
+        "main.view_reply_inbox",
+        public_id=message["public_id"],
+        reply_token=reply_token,
+        _external=True,
+    )
+    return render_template(
+        "reply_inbox.html",
+        message=message,
+        replies=replies,
+        share_url=share_url,
+        inbox_url=inbox_url,
+    )
+
+
+@main_bp.route("/api/messages/<string:public_id>/view", methods=["POST"])
+def api_register_view(public_id: str):
+    """Mencatat 1 view unik per pengunjung per 3 menit saat tombol mata diklik."""
+    meta = extract_sender_metadata(request)
+    viewer_key = meta["sender_fingerprint"] or (session.get("replier_token") or "")
+    result = register_message_view(public_id, viewer_key, cooldown_seconds=180)
+    if result is None:
+        return jsonify({"error": "Pesan tidak ditemukan."}), 404
+    views_count, incremented = result
+    return jsonify({"views_count": views_count, "incremented": incremented})
 
 
 @main_bp.route("/kirim", methods=["GET", "POST"])
@@ -126,6 +189,7 @@ def send_message():
         gif_url = ""
         gif_title = ""
 
+    allow_replies = request.form.get("allow_replies") == "on"
     enable_capsule = request.form.get("enable_capsule") == "on"
     unlock_at_raw = (request.form.get("unlock_at") or "").strip()
     tz_offset_minutes = (request.form.get("tz_offset_minutes") or "").strip()
@@ -143,6 +207,7 @@ def send_message():
         "song_apple_url": song_apple_url,
         "gif_url": gif_url,
         "gif_title": gif_title,
+        "allow_replies": allow_replies,
         "enable_capsule": enable_capsule,
         "unlock_at": unlock_at_raw,
         "tz_offset_minutes": tz_offset_minutes,
@@ -208,7 +273,8 @@ def send_message():
         song_apple_url = ""
 
     sender_meta = extract_sender_metadata(request)
-    create_message(
+    reply_token = secrets.token_urlsafe(18) if allow_replies else ""
+    public_id = create_message(
         recipient_name=recipient_name,
         content=content,
         category=final_category,
@@ -225,8 +291,19 @@ def send_message():
         sender_browser=sender_meta["sender_browser"],
         sender_language=sender_meta["sender_language"],
         sender_fingerprint=sender_meta["sender_fingerprint"],
+        allow_replies=allow_replies,
+        reply_token=reply_token,
         unlock_at=unlock_at_utc,
     )
+
+    if allow_replies and reply_token:
+        flash(
+            "Pesan dengan mode balasan aktif berhasil dikirim! Simpan tautan rahasia ini untuk melihat & mengexport semua balasan.",
+            "success",
+        )
+        return redirect(
+            url_for("main.view_reply_inbox", public_id=public_id, reply_token=reply_token)
+        )
 
     if unlock_at_utc is not None:
         flash(

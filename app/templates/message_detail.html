@@ -478,6 +478,52 @@
         </section>
     </article>
 
+    {% if not message.is_locked and message.allow_replies %}
+        <!-- Bagian Balasan Anonim (Mode NGL) -->
+        <section class="detail-reply-section reveal-item" id="bagian-balasan" aria-label="Balas pesan anonim">
+            <div class="detail-page-head mono-text">
+                <span>BALAS ANONIM · MODE NGL</span>
+                <span>{{ message.replies_count }} balasan</span>
+            </div>
+
+            <form method="post" action="{{ url_for('main.post_reply', public_id=message.public_id) }}" class="reply-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="field-group">
+                    <div class="label-row">
+                        <label for="reply_content">Tulis Balasanmu</label>
+                        <span class="char-counter mono-text" id="reply-char-counter">0 / {{ max_reply_length }}</span>
+                    </div>
+                    <textarea id="reply_content"
+                              name="reply_content"
+                              rows="4"
+                              maxlength="{{ max_reply_length }}"
+                              placeholder="Tulis balasan anonimmu untuk frekuensi ini..."
+                              required></textarea>
+                </div>
+                <div class="reply-form-actions">
+                    <button type="submit" class="btn-primary btn-sm">Kirim Balasan</button>
+                </div>
+            </form>
+
+            {% if my_replies %}
+                <div class="my-replies-wrap">
+                    <div class="section-head mono-text">BALASANMU ({{ my_replies | length }})</div>
+                    <div class="replies-stack">
+                        {% for r in my_replies %}
+                            <div class="reply-item-card">
+                                <div class="reply-item-head mono-text">
+                                    <span>TERKIRIM</span>
+                                    <span data-local-time="{{ r.created_at_iso }}">{{ r.created_at_display }}</span>
+                                </div>
+                                <p class="reply-item-text">{{ r.content }}</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        </section>
+    {% endif %}
+
     <script type="application/json" id="detail-message-payload">{{ message | tojson }}</script>
     <script type="application/json" id="detail-share-url-payload">{{ share_url | tojson }}</script>
 </div>

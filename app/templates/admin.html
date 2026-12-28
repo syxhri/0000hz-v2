@@ -69,6 +69,34 @@
     {% endif %}
 </section>
 
+<!-- Pencarian & Filter Pesan Admin -->
+<section class="admin-filter-box reveal-item" aria-label="Pencarian dan filter admin">
+    <form method="get" action="{{ url_for('admin.dashboard') }}" class="admin-filter-form">
+        <input type="search"
+               name="q"
+               value="{{ search }}"
+               placeholder="Cari penerima, isi, lagu, ID, IP, atau browser..."
+               maxlength="80">
+        <select name="status" class="form-select mono-text" aria-label="Filter status">
+            <option value="">Semua Status</option>
+            <option value="visible" {% if active_status == 'visible' %}selected{% endif %}>Tayang</option>
+            <option value="hidden" {% if active_status == 'hidden' %}selected{% endif %}>Tersembunyi</option>
+            <option value="locked" {% if active_status == 'locked' %}selected{% endif %}>Terjadwal</option>
+            <option value="replies" {% if active_status == 'replies' %}selected{% endif %}>Mode Balasan (NGL)</option>
+        </select>
+        <select name="kategori" class="form-select mono-text" aria-label="Filter kategori">
+            <option value="">Semua Kategori</option>
+            {% for key, meta in categories.items() %}
+                <option value="{{ key }}" {% if active_category == key %}selected{% endif %}>{{ meta.label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn-primary btn-sm">Filter</button>
+        {% if search or active_status or active_category %}
+            <a href="{{ url_for('admin.dashboard') }}" class="btn-ghost btn-sm">Reset</a>
+        {% endif %}
+    </form>
+</section>
+
 <section class="admin-list" aria-label="Daftar seluruh pesan">
     {% if messages %}
         {% for msg in messages %}

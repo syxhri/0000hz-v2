@@ -12,13 +12,16 @@
             {% if msg.is_capsule %}
                 <span class="capsule-tag">{% if msg.is_locked %}TERJADWAL{% else %}TERBUKA{% endif %}</span>
             {% endif %}
+            {% if msg.allow_replies and not msg.is_locked %}
+                <span class="capsule-tag">NGL</span>
+            {% endif %}
             {% if msg.category_label %}
                 <span class="category-stamp">{{ msg.category_label }}</span>
             {% endif %}
         </div>
     </div>
 
-    <!-- Baris penerima + gulungan kaset minimalis -->
+    <!-- Baris penerima (selalu terlihat) + gulungan kaset minimalis -->
     <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}" class="card-main-link">
         <div class="cassette-deck-strip">
             <div class="recipient-block">
@@ -32,100 +35,142 @@
                 <span class="cassette-reel"><span class="reel-hub"></span></span>
             </div>
         </div>
-
-        {% if msg.is_locked %}
-            <div class="capsule-locked-body">
-                <div class="locked-meta">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="4" y="11" width="16" height="10" rx="2"></rect>
-                        <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
-                    </svg>
-                    <span class="locked-heading">Pesan Terjadwal</span>
-                </div>
-                <p class="locked-date mono-text"
-                   data-local-time="{{ msg.unlock_at_iso }}"
-                   data-time-prefix="DIBUKA ">DIBUKA {{ msg.unlock_at_display }}</p>
-
-                <div class="countdown-row mono-text" data-countdown="{{ msg.unlock_at_iso }}" aria-live="off">
-                    <div class="cd-unit"><span class="cd-val" data-cd="days">--</span><span class="cd-lbl">Hari</span></div>
-                    <span class="cd-sep">:</span>
-                    <div class="cd-unit"><span class="cd-val" data-cd="hours">--</span><span class="cd-lbl">Jam</span></div>
-                    <span class="cd-sep">:</span>
-                    <div class="cd-unit"><span class="cd-val" data-cd="minutes">--</span><span class="cd-lbl">Mnt</span></div>
-                    <span class="cd-sep">:</span>
-                    <div class="cd-unit"><span class="cd-val" data-cd="seconds">--</span><span class="cd-lbl">Dtk</span></div>
-                </div>
-            </div>
-        {% elif msg.content %}
-            <div class="cassette-message">
-                <p class="message-text message-text-clamped">{{ msg.content }}</p>
-            </div>
-        {% endif %}
-        {% if not msg.is_locked and msg.has_gif %}
-            <div class="card-gif-wrap">
-                <img src="{{ msg.gif_url }}"
-                     alt="{{ msg.gif_title or 'GIF' }}"
-                     class="card-gif-img"
-                     loading="lazy">
-            </div>
-        {% endif %}
     </a>
 
-    {% if not msg.is_locked and msg.has_song %}
-        <!-- Baris lagu ringkas -->
-        <div class="song-strip song-strip-compact">
-            <div class="song-main">
-                {% if msg.song_artwork %}
-                    <img src="{{ msg.song_artwork }}"
-                         alt="Sampul {{ msg.song_title }}"
-                         class="song-cover"
-                         loading="lazy"
-                         width="44"
-                         height="44">
-                {% else %}
-                    <div class="song-cover song-cover-fallback" aria-hidden="true">
-                        <span class="vinyl-dot"></span>
+    {% if msg.is_locked %}
+        <div class="capsule-locked-body">
+            <div class="locked-meta">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                </svg>
+                <span class="locked-heading">Pesan Terjadwal</span>
+            </div>
+            <p class="locked-date mono-text"
+               data-local-time="{{ msg.unlock_at_iso }}"
+               data-time-prefix="DIBUKA ">DIBUKA {{ msg.unlock_at_display }}</p>
+
+            <div class="countdown-row mono-text" data-countdown="{{ msg.unlock_at_iso }}" aria-live="off">
+                <div class="cd-unit"><span class="cd-val" data-cd="days">--</span><span class="cd-lbl">Hari</span></div>
+                <span class="cd-sep">:</span>
+                <div class="cd-unit"><span class="cd-val" data-cd="hours">--</span><span class="cd-lbl">Jam</span></div>
+                <span class="cd-sep">:</span>
+                <div class="cd-unit"><span class="cd-val" data-cd="minutes">--</span><span class="cd-lbl">Mnt</span></div>
+                <span class="cd-sep">:</span>
+                <div class="cd-unit"><span class="cd-val" data-cd="seconds">--</span><span class="cd-lbl">Dtk</span></div>
+            </div>
+        </div>
+    {% else %}
+        <!-- Isi pesan, GIF, dan lagu disembunyikan default sampai tombol mata (toggle view) diklik -->
+        <div class="card-secret-wrap is-concealed" data-secret-for="{{ msg.public_id }}">
+            <div class="card-secret-content">
+                <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}" class="card-main-link">
+                    {% if msg.content %}
+                        <div class="cassette-message">
+                            <p class="message-text message-text-clamped">{{ msg.content }}</p>
+                        </div>
+                    {% endif %}
+                    {% if msg.has_gif %}
+                        <div class="card-gif-wrap">
+                            <img src="{{ msg.gif_url }}"
+                                 alt="{{ msg.gif_title or 'GIF' }}"
+                                 class="card-gif-img"
+                                 loading="lazy">
+                        </div>
+                    {% endif %}
+                </a>
+
+                {% if msg.has_song %}
+                    <div class="song-strip song-strip-compact">
+                        <div class="song-main">
+                            {% if msg.song_artwork %}
+                                <img src="{{ msg.song_artwork }}"
+                                     alt="Sampul {{ msg.song_title }}"
+                                     class="song-cover"
+                                     loading="lazy"
+                                     width="44"
+                                     height="44">
+                            {% else %}
+                                <div class="song-cover song-cover-fallback" aria-hidden="true">
+                                    <span class="vinyl-dot"></span>
+                                </div>
+                            {% endif %}
+
+                            <div class="song-info">
+                                <p class="song-title">{{ msg.song_title }}</p>
+                                <p class="song-artist">{{ msg.song_artist }}</p>
+                            </div>
+
+                            {% if msg.song_preview_url %}
+                                <button type="button"
+                                        class="preview-btn mono-text"
+                                        data-preview-url="{{ msg.audio_proxy_url or msg.song_preview_url }}"
+                                        data-fallback-url="{{ msg.song_preview_url }}"
+                                        data-message-id="{{ msg.public_id }}"
+                                        data-song-title="{{ msg.song_title }}"
+                                        aria-label="Putar atau jeda preview {{ msg.song_title }}"
+                                        title="Putar / Jeda preview 30 detik">
+                                    <span class="preview-icon" aria-hidden="true">
+                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                                    </span>
+                                    <span class="preview-label">30 dtk</span>
+                                </button>
+                            {% endif %}
+                        </div>
+
+                        {% if msg.song_preview_url %}
+                            <div class="preview-progress-track"
+                                 data-progress-for="{{ msg.public_id }}"
+                                 data-preview-url="{{ msg.audio_proxy_url or msg.song_preview_url }}"
+                                 aria-hidden="true">
+                                <div class="preview-progress-bar"></div>
+                            </div>
+                        {% endif %}
                     </div>
                 {% endif %}
-
-                <div class="song-info">
-                    <p class="song-title">{{ msg.song_title }}</p>
-                    <p class="song-artist">{{ msg.song_artist }}</p>
-                </div>
-
-                {% if msg.song_preview_url %}
-                    <button type="button"
-                            class="preview-btn mono-text"
-                            data-preview-url="{{ msg.audio_proxy_url or msg.song_preview_url }}"
-                            data-fallback-url="{{ msg.song_preview_url }}"
-                            data-message-id="{{ msg.public_id }}"
-                            data-song-title="{{ msg.song_title }}"
-                            aria-label="Putar atau jeda preview {{ msg.song_title }}"
-                            title="Putar / Jeda preview 30 detik">
-                        <span class="preview-icon" aria-hidden="true">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-                        </span>
-                        <span class="preview-label">30 dtk</span>
-                    </button>
-                {% endif %}
             </div>
-
-            {% if msg.song_preview_url %}
-                <div class="preview-progress-track"
-                     data-progress-for="{{ msg.public_id }}"
-                     data-preview-url="{{ msg.audio_proxy_url or msg.song_preview_url }}"
-                     aria-hidden="true">
-                    <div class="preview-progress-bar"></div>
-                </div>
-            {% endif %}
+            <div class="card-secret-curtain mono-text" aria-hidden="true">
+                <span>FREKUENSI TERSEMBUNYI · KLIK MATA</span>
+            </div>
         </div>
     {% endif %}
 
     <div class="cassette-foot mono-text">
-        <span data-local-time="{{ msg.created_at_iso }}">{{ msg.created_at_display }}</span>
-        <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}" class="card-detail-cue">
-            <span>Buka</span>
-            <svg class="cue-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-        </a>
+        <div class="card-foot-left">
+            {% if not msg.is_locked %}
+                <button type="button"
+                        class="eye-toggle-btn mono-text"
+                        data-toggle-view="{{ msg.public_id }}"
+                        aria-pressed="false"
+                        aria-label="Tampilkan atau sembunyikan isi pesan"
+                        title="Lihat / Sembunyikan isi pesan & lagu">
+                    <!-- Custom 00.00 Hz Signal Eye SVG -->
+                    <svg class="hz-eye-icon hz-eye-closed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2.5 12s3.8-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.8 6.5-9.5 6.5S2.5 12 2.5 12z"></path>
+                        <circle cx="12" cy="12" r="2.2"></circle>
+                        <line x1="4" y1="4" x2="20" y2="20"></line>
+                    </svg>
+                    <svg class="hz-eye-icon hz-eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2.5 12s3.8-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.8 6.5-9.5 6.5S2.5 12 2.5 12z"></path>
+                        <circle cx="12" cy="12" r="2.6"></circle>
+                        <circle cx="12" cy="12" r="0.8" fill="currentColor"></circle>
+                    </svg>
+                    <span class="eye-view-count" data-views-for="{{ msg.public_id }}">{{ msg.views_count }}</span>
+                </button>
+            {% endif %}
+            <span data-local-time="{{ msg.created_at_iso }}">{{ msg.created_at_display }}</span>
+        </div>
+
+        <div class="card-foot-right">
+            {% if msg.allow_replies and not msg.is_locked %}
+                <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}#bagian-balasan" class="card-reply-cue">
+                    <span>Balas</span>
+                </a>
+            {% endif %}
+            <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}" class="card-detail-cue">
+                <span>Buka</span>
+                <svg class="cue-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </a>
+        </div>
     </div>
 </article>

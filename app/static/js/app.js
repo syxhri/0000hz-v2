@@ -1403,5 +1403,68 @@
         window.setInterval(updateAllCountdowns, 1000);
     }
 
+    // =========================================================================
+    // 9. Eye Toggle View Curtain + Anti-Spam Views Counter (3 Menit) & Reply Counter
+    // =========================================================================
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+    const viewCooldownSent = new Set();
+
+    document.addEventListener("click", function (event) {
+        const eyeBtn = event.target.closest("[data-toggle-view]");
+        if (!eyeBtn) return;
+        event.preventDefault();
+        event.stopPropagation();
+
+        const publicId = eyeBtn.getAttribute("data-toggle-view");
+        if (!publicId) return;
+
+        const isOpen = eyeBtn.getAttribute("aria-pressed") === "true";
+        const nextOpen = !isOpen;
+
+        // Sinkronkan semua tombol & curtain untuk public_id yang sama (beranda + marquee)
+        document.querySelectorAll('[data-toggle-view="' + publicId + '"]').forEach(function (b) {
+            b.setAttribute("aria-pressed", String(nextOpen));
+        });
+        document.querySelectorAll('[data-secret-for="' + publicId + '"]').forEach(function (wrap) {
+            wrap.classList.toggle("is-concealed", !nextOpen);
+        });
+
+        // Hanya kirim POST view saat membuka, dan cegah spam klik cepat di sisi client
+        if (nextOpen && !viewCooldownSent.has(publicId)) {
+            viewCooldownSent.add(publicId);
+            fetch("/api/messages/" + encodeURIComponent(publicId) + "/view", {
+                method: "POST",
+                headers: {
+                    Accept: "application/json",
+                    "X-CSRFToken": csrfToken,
+                },
+            })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (data) {
+                    if (data && typeof data.views_count === "number") {
+                        document.querySelectorAll('[data-views-for="' + publicId + '"]').forEach(function (el) {
+                            el.textContent = String(data.views_count);
+                        });
+                    }
+                })
+                .catch(function () {});
+        }
+    });
+
+    const replyTextarea = document.getElementById("reply_content");
+    const replyCounter = document.getElementById("reply-char-counter");
+    if (replyTextarea && replyCounter) {
+        const maxLen = parseInt(replyTextarea.getAttribute("maxlength") || "1500", 10) || 1500;
+        const syncReplyCounter = function () {
+            const len = replyTextarea.value.length;
+            replyCounter.textContent = len + " / " + maxLen;
+            replyCounter.classList.toggle("is-warn", len >= maxLen - 150 && len < maxLen);
+            replyCounter.classList.toggle("is-limit", len >= maxLen);
+        };
+        syncReplyCounter();
+        replyTextarea.addEventListener("input", syncReplyCounter);
+    }
+
     syncGlobalAudioIndicators();
 })();

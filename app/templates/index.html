@@ -185,26 +185,54 @@
             {% for loop_copy in range(2) %}
                 <div class="marquee-group" {% if loop_copy == 1 %}aria-hidden="true"{% endif %}>
                     {% for rmsg in recent_messages %}
-                        <a href="{{ url_for('main.view_message', public_id=rmsg.public_id) }}" class="marquee-mini-card">
+                        <div class="marquee-mini-card" data-marquee-id="{{ rmsg.public_id }}">
                             <div class="marquee-mini-top mono-text">
                                 <span>{{ rmsg.channel_code }}</span>
                                 {% if rmsg.category_label %}
                                     <span>{{ rmsg.category_label }}</span>
                                 {% endif %}
                             </div>
-                            <p class="marquee-mini-recipient">{{ rmsg.recipient_name if rmsg.recipient_name else "Tanpa Nama" }}</p>
-                            <p class="marquee-mini-text">
-                                {% if rmsg.is_locked %}
-                                    Pesan terjadwal — menunggu waktu buka
-                                {% elif rmsg.content %}
-                                    {{ rmsg.content | truncate(62, False, '…') }}
-                                {% elif rmsg.has_song %}
-                                    {{ rmsg.song_title }} — {{ rmsg.song_artist }}
-                                {% elif rmsg.has_gif %}
-                                    GIF · {{ rmsg.gif_title or 'Lampiran GIF' }}
+                            <a href="{{ url_for('main.view_message', public_id=rmsg.public_id) }}" class="marquee-mini-recipient">
+                                {{ rmsg.recipient_name if rmsg.recipient_name else "Tanpa Nama" }}
+                            </a>
+                            <div class="marquee-mini-secret is-concealed" data-secret-for="{{ rmsg.public_id }}">
+                                <p class="marquee-mini-text">
+                                    {% if rmsg.is_locked %}
+                                        Pesan terjadwal — menunggu waktu buka
+                                    {% elif rmsg.content %}
+                                        {{ rmsg.content | truncate(62, False, '…') }}
+                                    {% elif rmsg.has_song %}
+                                        {{ rmsg.song_title }} — {{ rmsg.song_artist }}
+                                    {% elif rmsg.has_gif %}
+                                        GIF · {{ rmsg.gif_title or 'Lampiran GIF' }}
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <div class="marquee-mini-foot mono-text">
+                                {% if not rmsg.is_locked %}
+                                    <button type="button"
+                                            class="eye-toggle-btn eye-toggle-btn-sm mono-text"
+                                            data-toggle-view="{{ rmsg.public_id }}"
+                                            aria-pressed="false"
+                                            aria-label="Lihat atau sembunyikan preview">
+                                        <svg class="hz-eye-icon hz-eye-closed" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2.5 12s3.8-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.8 6.5-9.5 6.5S2.5 12 2.5 12z"></path>
+                                            <circle cx="12" cy="12" r="2.2"></circle>
+                                            <line x1="4" y1="4" x2="20" y2="20"></line>
+                                        </svg>
+                                        <svg class="hz-eye-icon hz-eye-open" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2.5 12s3.8-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.8 6.5-9.5 6.5S2.5 12 2.5 12z"></path>
+                                            <circle cx="12" cy="12" r="2.6"></circle>
+                                            <circle cx="12" cy="12" r="0.8" fill="currentColor"></circle>
+                                        </svg>
+                                        <span class="eye-view-count" data-views-for="{{ rmsg.public_id }}">{{ rmsg.views_count }}</span>
+                                    </button>
+                                {% else %}
+                                    <span>Terkunci</span>
                                 {% endif %}
-                            </p>
-                        </a>
+                                <a href="{{ url_for('main.view_message', public_id=rmsg.public_id) }}" class="card-detail-cue">Buka</a>
+                            </div>
+                        </div>
                     {% endfor %}
                 </div>
             {% endfor %}

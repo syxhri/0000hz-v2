@@ -17,6 +17,7 @@ from app.db import (
     delete_message,
     list_admins,
     list_all_messages_for_admin,
+    list_public_categories,
     toggle_message_visibility,
     verify_db_admin,
 )
@@ -69,16 +70,26 @@ def login():
 @admin_bp.route("/")
 @admin_required
 def dashboard():
-    """Panel moderasi pesan & pengelolaan akun admin."""
-    messages = list_all_messages_for_admin()
+    """Panel moderasi pesan (dengan search + filter status/kategori) & pengelolaan akun admin."""
+    search = (request.args.get("q") or "").strip()[:80]
+    status = (request.args.get("status") or "").strip().lower()
+    category = (request.args.get("kategori") or "").strip().lower()
+
+    all_messages = list_all_messages_for_admin()
+    messages = list_all_messages_for_admin(search=search, status=status, category=category)
+    categories = list_public_categories()
     admins = list_admins()
-    total = len(messages)
-    hidden_count = sum(1 for m in messages if m["is_hidden"])
-    locked_count = sum(1 for m in messages if m["is_locked"])
+    total = len(all_messages)
+    hidden_count = sum(1 for m in all_messages if m["is_hidden"])
+    locked_count = sum(1 for m in all_messages if m["is_locked"])
     return render_template(
         "admin.html",
         messages=messages,
+        categories=categories,
         admins=admins,
+        search=search,
+        active_status=status,
+        active_category=category,
         current_admin=session.get("admin_username", "owner"),
         stats={
             "total": total,

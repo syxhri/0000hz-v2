@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Inbox Balasan — {{ message.public_id | upper }} — 00.00 Hz{% endblock %}
+
+{% block content %}
+<div class="detail-page-shell">
+    <div class="detail-page-nav reveal-item">
+        <a href="{{ url_for('main.view_message', public_id=message.public_id) }}" class="back-link mono-text">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            <span>Lihat Halaman Pesan</span>
+        </a>
+        <span class="detail-page-code mono-text">INBOX · {{ message.public_id | upper }}</span>
+    </div>
+
+    <!-- Box Tautan Rahasia Pengirim -->
+    <section class="inbox-links-box reveal-item">
+        <p class="mono-text intro-kicker">TAUTAN RAHASIA PENGIRIM</p>
+        <p class="inbox-warning">
+            Simpan tautan ini baik-baik. Siapa pun yang memiliki tautan rahasia di bawah dapat melihat semua balasan untuk frekuensi ini.
+        </p>
+
+        <div class="inbox-link-row">
+            <span class="mono-text inbox-link-label">Tautan Rahasia Balasan</span>
+            <div class="inbox-link-copy-wrap">
+                <input type="text" readonly value="{{ inbox_url }}" class="mono-text inbox-link-input" id="secret-inbox-url">
+                <button type="button" class="btn-primary btn-sm" id="copy-secret-inbox-btn">Salin</button>
+            </div>
+        </div>
+
+        <div class="inbox-link-row">
+            <span class="mono-text inbox-link-label">Tautan Publik Pesan</span>
+            <div class="inbox-link-copy-wrap">
+                <input type="text" readonly value="{{ share_url }}" class="mono-text inbox-link-input" id="public-share-url">
+                <button type="button" class="btn-ghost btn-sm" id="copy-public-share-btn">Salin</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Ringkasan Pesan Asli -->
+    <article class="detail-page-card reveal-item">
+        <div class="detail-page-head mono-text">
+            <div class="detail-head-meta">
+                <span>{{ message.channel_code }}</span>
+                {% if message.category_label %}
+                    <span class="category-stamp">{{ message.category_label }}</span>
+                {% endif %}
+            </div>
+            <span>{{ message.views_count }} views · {{ replies | length }} balasan</span>
+        </div>
+
+        <div class="recipient-block">
+            <span class="label-prefix mono-text">UNTUK</span>
+            <h1 class="detail-recipient detail-recipient-page">{{ message.recipient_name if message.recipient_name else "Tanpa Nama" }}</h1>
+        </div>
+
+        {% if message.content %}
+            <p class="detail-message-text">{{ message.content }}</p>
+        {% endif %}
+
+        {% if replies %}
+            <div class="detail-action-bar">
+                <span class="mono-text inbox-count-tag">{{ replies | length }} BALASAN MASUK</span>
+                <button type="button" class="btn-primary btn-sm" id="export-replies-png-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    <span>Export List Balasan (PNG)</span>
+                </button>
+            </div>
+
+            <div class="export-share-panel is-hidden" id="replies-export-panel">
+                <div class="export-panel-head">
+                    <span class="mono-text export-kicker">PREVIEW PNG DAFTAR BALASAN</span>
+                    <button type="button" class="btn-icon-subtle" id="close-replies-export-btn" aria-label="Tutup preview">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                <div class="export-preview-wrap">
+                    <img id="replies-export-img" class="export-preview-img" alt="Preview daftar balasan PNG">
+                </div>
+                <div class="export-primary-actions">
+                    <a id="replies-export-download" class="btn-primary btn-sm" download="0000hz-balasan-{{ message.public_id }}.png">
+                        <span>Unduh PNG</span>
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+    </article>
+
+    <!-- Daftar Semua Balasan -->
+    <section class="replies-list-section reveal-item" aria-label="Daftar semua balasan">
+        <div class="section-head mono-text">DAFTAR BALASAN ({{ replies | length }})</div>
+        {% if replies %}
+            <div class="replies-stack">
+                {% for r in replies %}
+                    <div class="reply-item-card">
+                        <div class="reply-item-head mono-text">
+                            <span>BALASAN #{{ loop.revindex }}</span>
+                            <span data-local-time="{{ r.created_at_iso }}">{{ r.created_at_display }}</span>
+                        </div>
+                        <p class="reply-item-text">{{ r.content }}</p>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p class="empty-freq mono-text">00.00 Hz</p>
+                <h2>Belum ada balasan</h2>
+                <p>Bagikan tautan publik pesan ini agar orang lain dapat mengirimkan balasan anonim.</p>
+            </div>
+        {% endif %}
+    </section>
+
+    <script type="application/json" id="inbox-message-payload">{{ message | tojson }}</script>
+    <script type="application/json" id="inbox-replies-payload">{{ replies | tojson }}</script>
+    <script type="application/json" id="inbox-share-url-payload">{{ share_url | tojson }}</script>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/reply_inbox.js') }}" defer></script>
+{% endblock %}
