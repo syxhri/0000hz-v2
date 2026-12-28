@@ -3217,3 +3217,324 @@ html[data-theme="light"] .autocomplete-list {
         width: auto;
     }
 }
+
+
+/* ==========================================================================
+   V2.1 FIX: Distinct Beat-Synced FX Modes & Complete Light Theme Coverage
+   ========================================================================== */
+
+/* --- Layer Efek Beat Baru --- */
+.beat-shockwave-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.beat-ring-burst {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    width: 140px;
+    height: 140px;
+    margin-left: -70px;
+    margin-top: -70px;
+    border-radius: 50%;
+    border: 2px solid var(--white-pure);
+    opacity: 0;
+    transform: scale(0.4);
+    animation: beatRingExpand 0.78s cubic-bezier(0.16, 0.84, 0.32, 1) forwards;
+    will-change: transform, opacity;
+}
+
+html[data-theme="light"] .beat-ring-burst {
+    border-color: #141418;
+}
+
+@keyframes beatRingExpand {
+    0% {
+        opacity: calc(0.48 * var(--ring-strength, 0.8));
+        transform: scale(0.5);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(11.5);
+    }
+}
+
+.beat-edge-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow:
+        inset 0 0 0 2px rgba(255, 255, 255, 0.14),
+        inset 0 0 90px rgba(255, 255, 255, 0.16);
+    transition: opacity 0.12s ease;
+    will-change: opacity;
+}
+
+html[data-theme="light"] .beat-edge-glow {
+    box-shadow:
+        inset 0 0 0 2px rgba(17, 17, 20, 0.14),
+        inset 0 0 90px rgba(17, 17, 20, 0.1);
+}
+
+.beat-flash-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.22) 0%, transparent 62%);
+    will-change: opacity;
+}
+
+html[data-theme="light"] .beat-flash-veil {
+    background: radial-gradient(circle at 50% 38%, rgba(17, 17, 20, 0.11) 0%, transparent 62%);
+}
+
+/* 4 Mode Efek Website yang Benar-Benar Berbeda & Pas Beat */
+
+/* 1. AMBIENT: Napas cahaya lembut di orb & latar mengikuti bass */
+html[data-fx-mode="ambient"] body[data-audio-state="playing"] .ambient-orb {
+    opacity: calc(0.12 + var(--beat-energy, 0) * 0.28 + var(--beat-kick, 0) * 0.22);
+    scale: calc(1 + var(--beat-pulse, 0) * 0.18);
+    transition: opacity 0.08s ease, scale 0.08s ease;
+}
+html[data-fx-mode="ambient"] body[data-audio-state="playing"] .ambient-stage::after {
+    opacity: calc(0.14 + var(--beat-energy, 0) * 0.35 + var(--beat-kick, 0) * 0.25);
+}
+
+/* 2. PULSE: Shockwave ring meledak dari tengah + border header/wave berdenyut setiap kick */
+html[data-fx-mode="pulse"] body[data-audio-state="playing"] .ambient-pulse-ring {
+    opacity: calc(0.15 + var(--beat-kick, 0) * 0.65);
+    transform: translate(-50%, -50%) scale(calc(0.75 + var(--beat-pulse, 0) * 0.45));
+    border-width: 2px;
+    transition: none;
+}
+html[data-fx-mode="pulse"] body[data-audio-state="playing"] .radio-header {
+    border-bottom-color: var(--white-pure);
+    box-shadow: 0 2px calc(12px + var(--beat-kick, 0) * 28px) var(--white-glow);
+}
+html[data-fx-mode="pulse"] body[data-audio-state="playing"] .wave-visualizer,
+html[data-fx-mode="pulse"] body[data-audio-state="playing"] .detail-wave-stage {
+    border-color: var(--white-pure);
+    transform: scaleY(calc(1 + var(--beat-kick, 0) * 0.035));
+}
+
+/* 3. VIVID: Flash layar + edge glow kuat + hero frequency bass-bounce + kartu bersinar */
+html[data-fx-mode="vivid"] body[data-audio-state="playing"] .beat-edge-glow {
+    opacity: calc(0.18 + var(--beat-kick, 0) * 0.82);
+}
+html[data-fx-mode="vivid"] body[data-audio-state="playing"] .beat-flash-veil {
+    opacity: calc(var(--beat-kick, 0) * 0.85);
+}
+html[data-fx-mode="vivid"] body[data-audio-state="playing"] .hero-freq {
+    scale: calc(1 + var(--beat-kick, 0) * 0.07);
+    transition: none;
+}
+html[data-fx-mode="vivid"] body[data-audio-state="playing"] .ambient-orb {
+    opacity: calc(0.2 + var(--beat-energy, 0) * 0.35 + var(--beat-kick, 0) * 0.32);
+    scale: calc(1 + var(--beat-kick, 0) * 0.28);
+}
+html[data-fx-mode="vivid"] body[data-audio-state="playing"] .cassette-card.is-playing,
+html[data-fx-mode="vivid"] body[data-audio-state="playing"] .detail-page-card.is-playing {
+    box-shadow:
+        0 0 calc(20px + var(--beat-kick, 0) * 44px) var(--white-glow),
+        0 0 0 1px var(--white-pure);
+}
+
+/* 4. SUBTLE: Ultra-tenang, hanya EQ header & aksen garis tipis */
+html[data-fx-mode="subtle"] body[data-audio-state="playing"] .ambient-orb {
+    opacity: 0.06;
+    scale: 1;
+}
+html[data-fx-mode="subtle"] body[data-audio-state="playing"] .ambient-stage::after,
+html[data-fx-mode="subtle"] body[data-audio-state="playing"] .ambient-pulse-ring,
+html[data-fx-mode="subtle"] body[data-audio-state="playing"] .beat-edge-glow,
+html[data-fx-mode="subtle"] body[data-audio-state="playing"] .beat-flash-veil {
+    opacity: 0 !important;
+}
+html[data-fx-mode="subtle"] body[data-audio-state="playing"] .hero-freq {
+    scale: 1;
+}
+
+/* --- Perbaikan Lengkap Tema Terang (Override semua warna dark hardcoded) --- */
+html[data-theme="light"] .cassette-card {
+    background: linear-gradient(180deg, #ffffff 0%, #f9f9f7 100%);
+    border-color: rgba(17, 17, 20, 0.12);
+    box-shadow: 0 2px 14px rgba(17, 17, 20, 0.04);
+}
+
+html[data-theme="light"] .cassette-card:hover {
+    border-color: rgba(17, 17, 20, 0.28);
+    box-shadow: 0 14px 32px rgba(17, 17, 20, 0.09);
+}
+
+html[data-theme="light"] .cassette-card.is-playing {
+    border-color: rgba(17, 17, 20, 0.55);
+    box-shadow: 0 12px 32px rgba(17, 17, 20, 0.12);
+}
+
+html[data-theme="light"] .card-spotlight {
+    background: radial-gradient(
+        260px circle at var(--card-x, 50%) var(--card-y, 50%),
+        rgba(17, 17, 20, 0.05),
+        transparent 68%
+    );
+}
+
+html[data-theme="light"] .cassette-head,
+html[data-theme="light"] .cassette-foot,
+html[data-theme="light"] .song-strip {
+    border-color: rgba(17, 17, 20, 0.09);
+}
+
+html[data-theme="light"] .cassette-reel {
+    background: #f0f0ed;
+    border-color: rgba(17, 17, 20, 0.18);
+    background-image: repeating-conic-gradient(
+        from 0deg,
+        rgba(17, 17, 20, 0.12) 0deg 30deg,
+        transparent 30deg 60deg
+    );
+}
+
+html[data-theme="light"] .reel-hub {
+    background: #ffffff;
+    border-color: rgba(17, 17, 20, 0.28);
+}
+
+html[data-theme="light"] .tape-span {
+    background: rgba(17, 17, 20, 0.22);
+}
+
+html[data-theme="light"] .category-stamp,
+html[data-theme="light"] .capsule-tag {
+    border-color: rgba(17, 17, 20, 0.18);
+    color: #1c1c20;
+    background: rgba(17, 17, 20, 0.04);
+}
+
+html[data-theme="light"] .song-cover-fallback {
+    background: #ecece8;
+    border: 1px solid rgba(17, 17, 20, 0.1);
+}
+
+html[data-theme="light"] .vinyl-dot {
+    background: #141418;
+    box-shadow: 0 0 0 5px rgba(17, 17, 20, 0.08);
+}
+
+html[data-theme="light"] .preview-btn {
+    border-color: rgba(17, 17, 20, 0.22);
+    background: #ffffff;
+    color: #141418;
+}
+
+html[data-theme="light"] .preview-btn:hover {
+    border-color: #141418;
+    background: rgba(17, 17, 20, 0.05);
+}
+
+html[data-theme="light"] .preview-btn.is-active {
+    background: #141418;
+    color: #ffffff;
+    border-color: #141418;
+    box-shadow: 0 4px 16px rgba(17, 17, 20, 0.22);
+}
+
+html[data-theme="light"] .preview-progress-track {
+    background: rgba(17, 17, 20, 0.12);
+}
+
+html[data-theme="light"] .preview-progress-bar {
+    background: linear-gradient(90deg, rgba(17, 17, 20, 0.45), #141418);
+}
+
+html[data-theme="light"] .detail-player,
+html[data-theme="light"] .selected-song-box,
+html[data-theme="light"] .song-result-item,
+html[data-theme="light"] .capsule-locked-body,
+html[data-theme="light"] .admin-row,
+html[data-theme="light"] .form-section {
+    background: #f5f5f2;
+    border-color: rgba(17, 17, 20, 0.12);
+}
+
+html[data-theme="light"] .detail-page-card,
+html[data-theme="light"] .form-section {
+    background: #ffffff;
+}
+
+html[data-theme="light"] .detail-platform-btn,
+html[data-theme="light"] .btn-pick-song {
+    background: #ffffff;
+    border-color: rgba(17, 17, 20, 0.2);
+    color: #141418;
+}
+
+html[data-theme="light"] .detail-platform-btn:hover,
+html[data-theme="light"] .btn-pick-song:hover {
+    background: #141418;
+    color: #ffffff;
+    border-color: #141418;
+}
+
+html[data-theme="light"] .detail-wave-mini span,
+html[data-theme="light"] .eq-bars span {
+    background: #141418;
+}
+
+html[data-theme="light"] .cd-val {
+    color: #141418;
+    text-shadow: none;
+}
+
+html[data-theme="light"] .flash-item {
+    background: rgba(17, 17, 20, 0.06);
+    border-left-color: #141418;
+    color: #141418;
+}
+
+html[data-theme="light"] .btn-danger {
+    border-color: rgba(17, 17, 20, 0.24);
+    color: #3f3f48;
+}
+
+html[data-theme="light"] .btn-danger:hover {
+    background: rgba(17, 17, 20, 0.08);
+    border-color: #141418;
+    color: #141418;
+}
+
+html[data-theme="light"] .radio-footer {
+    border-top-color: rgba(17, 17, 20, 0.1);
+}
+
+html[data-theme="light"] input[type="text"],
+html[data-theme="light"] input[type="search"],
+html[data-theme="light"] input[type="password"],
+html[data-theme="light"] input[type="datetime-local"],
+html[data-theme="light"] textarea {
+    color: #141418;
+}
+
+html[data-theme="light"] input[type="datetime-local"] {
+    color-scheme: light;
+}
+
+html[data-theme="dark"] input[type="datetime-local"] {
+    color-scheme: dark;
+}
+
+html[data-theme="light"] .wave-visualizer:hover,
+html[data-theme="light"] body[data-audio-state="playing"] .wave-visualizer {
+    border-color: rgba(17, 17, 20, 0.3);
+    box-shadow: none;
+}
+
+html[data-theme="light"] body[data-audio-state="playing"] .radio-header {
+    border-bottom-color: rgba(17, 17, 20, 0.26);
+    box-shadow: 0 4px 20px rgba(17, 17, 20, 0.06);
+}

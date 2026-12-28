@@ -25,7 +25,16 @@
         '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>';
 
     // State global beat yang dapat dibaca halaman detail (/p/<public_id>)
-    const beatState = { energy: 0, beat: 0, bass: 0, mid: 0, high: 0, hasSignal: false };
+    const beatState = {
+        energy: 0,
+        beat: 0,
+        kick: 0,
+        bass: 0,
+        mid: 0,
+        high: 0,
+        hasSignal: false,
+        freqData: null,
+    };
     window.ZeroHzBeat = beatState;
 
     // =========================================================================
@@ -121,7 +130,26 @@
     // =========================================================================
     const audio = new Audio();
     audio.preload = "metadata";
+    audio.crossOrigin = "anonymous";
     audio.volume = 1.0;
+
+    const shockwaveLayer = document.getElementById("beat-shockwave-layer");
+
+    function triggerShockwave(strength) {
+        if (!shockwaveLayer || reduceMotion) return;
+        const mode = rootEl.getAttribute("data-fx-mode") || "ambient";
+        if (mode !== "pulse" && mode !== "vivid") return;
+        if (shockwaveLayer.children.length >= 4) {
+            shockwaveLayer.removeChild(shockwaveLayer.firstChild);
+        }
+        const ring = document.createElement("span");
+        ring.className = "beat-ring-burst";
+        ring.style.setProperty("--ring-strength", Math.min(1, strength).toFixed(2));
+        shockwaveLayer.appendChild(ring);
+        ring.addEventListener("animationend", function () {
+            if (ring.parentNode) ring.parentNode.removeChild(ring);
+        });
+    }
 
     let audioCtx = null;
     let analyser = null;
@@ -145,7 +173,7 @@
             audioCtx = new AudioCtx();
             analyser = audioCtx.createAnalyser();
             analyser.fftSize = 512;
-            analyser.smoothingTimeConstant = 0.62;
+            analyser.smoothingTimeConstant = 0.28;
 
             // Gain Boost + Compressor lembut agar preview lagu jauh lebih keras & jernih tanpa pecah
             gainNode = audioCtx.createGain();
@@ -425,31 +453,35 @@
     // =========================================================================
     // 2. Pembaca Beat & Energi Audio Real-Time (Kick-Locked, Lebih Akurat)
     // =========================================================================
-    let rollingBass = 0.1;
+    let rollingBass = 0.14;
     let prevBass = 0;
-    let prevEnergy = 0;
     let beatPulse = 0;
+    let kickImpulse = 0;
     let smoothBass = 0;
     let smoothMid = 0;
     let smoothHigh = 0;
     let smoothOverall = 0;
     let lastBeatTime = 0;
+    let lastRingTime = 0;
+    let silentFrames = 0;
 
     function smoothAsym(cur, tgt, attack, release) {
         return cur + (tgt - cur) * (tgt > cur ? attack : release);
     }
 
     function readLiveAudioMetrics() {
-        if (audioState !== "playing" || !webAudioReady || !analyser || !freqData) {
-            beatPulse *= 0.85;
-            smoothBass *= 0.88;
-            smoothMid *= 0.88;
-            smoothHigh *= 0.88;
-            smoothOverall *= 0.88;
-            prevBass *= 0.85;
-            prevEnergy *= 0.85;
+        if (audioState !== "playing") {
+            beatPulse *= 0.82;
+            kickImpulse *= 0.78;
+            smoothBass *= 0.84;
+            smoothMid *= 0.84;
+            smoothHigh *= 0.84;
+            smoothOverall *= 0.84;
+            prevBass = 0;
+            silentFrames = 0;
             beatState.energy = smoothOverall;
             beatState.beat = beatPulse;
+            beatState.kick = kickImpulse;
             beatState.bass = smoothBass;
             beatState.mid = smoothMid;
             beatState.high = smoothHigh;
@@ -457,64 +489,97 @@
             return beatState;
         }
 
-        analyser.getByteFrequencyData(freqData);
+        let rawBass = 0;
+        let rawMid = 0;
+        let rawHigh = 0;
+        let rawOverall = 0;
+        let analyserAlive = false;
 
-        // Dengan fftSize=512 (~86 Hz per bin):
-        // Sub-bass & kick: bin 0-3 (~0-260 Hz)
-        let bassSum = 0;
-        let bassPeak = 0;
-        for (let i = 0; i <= 3; i++) {
-            const v = freqData[i];
-            bassSum += v;
-            if (v > bassPeak) bassPeak = v;
+        if (webAudioReady && analyser && freqData) {
+            analyser.getByteFrequencyData(freqData);
+            let sumAll = 0;
+            for (let i = 0; i < 64; i++) sumAll += freqData[i];
+            if (sumAll > 40) {
+                analyserAlive = true;
+                silentFrames = 0;
+                // Sub-bass & kick drum: bin 0-4 (~0-340 Hz)
+                let bassPeak = 0;
+                let bassSum = 0;
+                for (let i = 0; i <= 4; i++) {
+                    const v = freqData[i] / 255;
+                    bassSum += v;
+                    if (v > bassPeak) bassPeak = v;
+                }
+                rawBass = Math.min(1, (bassSum / 5) * 0.5 + bassPeak * 0.65);
+
+                // Mid / snare / vocal: bin 5-22
+                let midSum = 0;
+                for (let i = 5; i <= 22; i++) midSum += freqData[i];
+                rawMid = Math.min(1, (midSum / (18 * 255)) * 1.18);
+
+                // High / hi-hat: bin 23-64
+                let highSum = 0;
+                for (let i = 23; i <= 64; i++) highSum += freqData[i];
+                rawHigh = Math.min(1, (highSum / (42 * 255)) * 1.35);
+
+                rawOverall = Math.min(1, rawBass * 0.62 + rawMid * 0.28 + rawHigh * 0.14);
+            } else {
+                silentFrames += 1;
+            }
+        } else {
+            silentFrames += 1;
         }
-        const rawBass = (bassSum / (4 * 255)) * 0.55 + (bassPeak / 255) * 0.45;
 
-        // Mid / snare / vokal: bin 4-22 (~340-1900 Hz)
-        let midSum = 0;
-        for (let i = 4; i <= 22; i++) midSum += freqData[i];
-        const rawMid = midSum / (19 * 255);
+        // Fallback beat lembut hanya jika browser memblokir bacaan FFT (CORS / codec)
+        if (!analyserAlive && silentFrames > 18) {
+            const t = audio.currentTime || performance.now() * 0.001;
+            const pulseWave = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2.0)), 6);
+            rawBass = 0.2 + pulseWave * 0.65;
+            rawMid = 0.22 + Math.abs(Math.sin(t * 3.1)) * 0.35;
+            rawHigh = 0.18 + Math.abs(Math.cos(t * 5.2)) * 0.25;
+            rawOverall = Math.min(1, rawBass * 0.6 + rawMid * 0.3 + rawHigh * 0.15);
+        }
 
-        // High / hi-hat: bin 23-64 (~2000-5500 Hz)
-        let highSum = 0;
-        for (let i = 23; i <= 64; i++) highSum += freqData[i];
-        const rawHigh = highSum / (42 * 255);
+        // Smoothing minimal agar respons wave & efek web benar-benar nempel sama beat!
+        smoothBass = smoothAsym(smoothBass, rawBass, 0.85, 0.24);
+        smoothMid = smoothAsym(smoothMid, rawMid, 0.72, 0.22);
+        smoothHigh = smoothAsym(smoothHigh, rawHigh, 0.65, 0.22);
+        smoothOverall = smoothAsym(smoothOverall, rawOverall, 0.78, 0.22);
 
-        const rawOverall = Math.min(1, rawBass * 0.58 + rawMid * 0.32 + rawHigh * 0.14);
-
-        smoothBass = smoothAsym(smoothBass, rawBass, 0.58, 0.14);
-        smoothMid = smoothAsym(smoothMid, rawMid, 0.42, 0.15);
-        smoothHigh = smoothAsym(smoothHigh, rawHigh, 0.35, 0.15);
-        smoothOverall = smoothAsym(smoothOverall, rawOverall, 0.46, 0.13);
-
-        // Deteksi kick menggunakan flux + threshold adaptif + refractory 150ms agar beat pas & tidak berisik
         const nowMs = performance.now();
         const bassFlux = Math.max(0, rawBass - prevBass);
-        const energyFlux = Math.max(0, rawOverall - prevEnergy);
         prevBass = rawBass;
-        prevEnergy = rawOverall;
-        rollingBass = rollingBass * 0.92 + rawBass * 0.08;
+        rollingBass = rollingBass * 0.88 + rawBass * 0.12;
 
+        // Kick detector presisi: tangkap lonjakan bass langsung
         const isKick =
-            nowMs - lastBeatTime > 150 &&
-            rawBass > 0.12 &&
-            (rawBass > rollingBass * 1.12 || bassFlux > 0.055 || energyFlux > 0.05);
+            nowMs - lastBeatTime > 170 &&
+            rawBass > 0.22 &&
+            (bassFlux > 0.065 || rawBass > rollingBass * 1.16);
 
         if (isKick) {
-            const strength = Math.min(1, 0.38 + bassFlux * 4.5 + (rawBass - rollingBass) * 2.8);
+            const strength = Math.min(1, 0.5 + bassFlux * 4.2 + (rawBass - rollingBass) * 2.4);
             beatPulse = Math.max(beatPulse, strength);
+            kickImpulse = 1.0;
             lastBeatTime = nowMs;
+            if (nowMs - lastRingTime > 210) {
+                triggerShockwave(strength);
+                lastRingTime = nowMs;
+            }
         } else {
-            beatPulse *= 0.87;
+            beatPulse *= 0.83;
+            kickImpulse *= 0.72;
         }
 
-        const hasSignal = rawOverall > 0.008 || smoothOverall > 0.008;
+        const hasSignal = rawOverall > 0.015 || smoothOverall > 0.015;
 
         if (hasSignal) {
             const headerBins = [1, 3, 7, 15, 28];
             for (let i = 0; i < headerEqSpans.length; i++) {
-                const v = (freqData[headerBins[i]] || 0) / 255;
-                const scale = Math.max(0.22, Math.min(1.35, 0.22 + v * 1.12 + beatPulse * 0.2));
+                const v = analyserAlive
+                    ? (freqData[headerBins[i]] || 0) / 255
+                    : Math.min(1, smoothBass * (0.7 + (i % 2) * 0.35));
+                const scale = Math.max(0.2, Math.min(1.45, 0.2 + v * 1.2 + kickImpulse * 0.25));
                 headerEqSpans[i].style.transform = "scaleY(" + scale.toFixed(2) + ")";
                 headerEqSpans[i].style.opacity = Math.min(1, 0.45 + v * 0.55).toFixed(2);
             }
@@ -522,26 +587,32 @@
             if (modalEqSpans.length && detailPageCard && detailPageCard.classList.contains("is-playing")) {
                 const modalBins = [1, 2, 5, 9, 16, 28];
                 for (let i = 0; i < modalEqSpans.length; i++) {
-                    const v = (freqData[modalBins[i]] || 0) / 255;
-                    const px = Math.max(3, Math.round(3 + v * 13 + beatPulse * 2));
+                    const v = analyserAlive
+                        ? (freqData[modalBins[i]] || 0) / 255
+                        : Math.min(1, smoothMid + kickImpulse * 0.4);
+                    const px = Math.max(3, Math.round(3 + v * 15 + kickImpulse * 3));
                     modalEqSpans[i].style.height = px + "px";
-                    modalEqSpans[i].style.opacity = Math.min(1, 0.45 + v * 0.55).toFixed(2);
+                    modalEqSpans[i].style.opacity = Math.min(1, 0.48 + v * 0.52).toFixed(2);
                 }
             }
 
-            rootEl.style.setProperty("--beat-energy", Math.min(1, smoothOverall * 1.25).toFixed(3));
+            rootEl.style.setProperty("--beat-energy", Math.min(1, smoothOverall * 1.35).toFixed(3));
             rootEl.style.setProperty("--beat-pulse", Math.min(1, beatPulse).toFixed(3));
+            rootEl.style.setProperty("--beat-kick", Math.min(1, kickImpulse).toFixed(3));
         } else {
             rootEl.style.setProperty("--beat-energy", "0");
             rootEl.style.setProperty("--beat-pulse", "0");
+            rootEl.style.setProperty("--beat-kick", "0");
         }
 
         beatState.energy = smoothOverall;
         beatState.beat = beatPulse;
+        beatState.kick = kickImpulse;
         beatState.bass = smoothBass;
         beatState.mid = smoothMid;
         beatState.high = smoothHigh;
         beatState.hasSignal = hasSignal;
+        beatState.freqData = analyserAlive ? freqData : null;
         return beatState;
     }
 
@@ -653,23 +724,24 @@
             const targetAmp =
                 (audioState === "playing"
                     ? metrics.hasSignal
-                        ? 0.55 + metrics.bass * 0.72 + metrics.beat * 0.65
-                        : 0.75
+                        ? 0.34 + metrics.bass * 0.95 + metrics.kick * 0.72
+                        : 0.65
                     : audioState === "paused"
-                    ? 0.28
-                    : 0.54) +
+                    ? 0.22
+                    : 0.46) +
                 pointerEnergy * 0.16;
 
             const targetSpeed =
                 (audioState === "playing"
-                    ? 0.015 + metrics.energy * 0.026 + metrics.beat * 0.018
+                    ? 0.016 + metrics.energy * 0.038 + metrics.kick * 0.042
                     : audioState === "paused"
                     ? 0.004
                     : 0.011) +
                 pointerEnergy * 0.007;
 
-            currentAmp += (targetAmp - currentAmp) * (targetAmp > currentAmp ? 0.22 : 0.09);
-            currentSpeed += (targetSpeed - currentSpeed) * 0.1;
+            // Attack instan saat beat masuk, release lembut agar tetap seperti rambut sutra
+            currentAmp += (targetAmp - currentAmp) * (targetAmp > currentAmp ? 0.68 : 0.18);
+            currentSpeed += (targetSpeed - currentSpeed) * 0.28;
 
             const activeStrands = style === "ribbon" ? 4 : style === "mist" ? 6 : STRAND_COUNT;
 
@@ -722,8 +794,12 @@
                     const maxAmp = h * 0.46;
                     const targetY = maxAmp * Math.tanh(sway / maxAmp);
 
-                    // Easing halus seperti sutra / rambut (tidak patah-patah)
-                    const ease = metrics.hasSignal ? 0.16 + metrics.beat * 0.09 : 0.085;
+                    // Easing responsif terhadap beat agar lonjakan pas, tetap melengkung halus seperti sutra
+                    const ease = metrics.hasSignal
+                        ? Math.abs(targetY) > Math.abs(state[i])
+                            ? 0.55 + metrics.kick * 0.3
+                            : 0.18
+                        : 0.09;
                     state[i] += (targetY - state[i]) * ease;
                     pts.push({ x: x, y: mid + state[i] });
                 }
