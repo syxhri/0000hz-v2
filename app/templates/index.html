@@ -129,6 +129,34 @@
                 {% include "_cassette_card.html" %}
             {% endfor %}
         </div>
+
+        {% if total_pages > 1 %}
+            <nav class="feed-pagination reveal-item" aria-label="Navigasi halaman pesan">
+                {% if has_prev %}
+                    <a href="{{ url_for('main.index', page=page - 1, q=search if search else None, kategori=active_category if active_category else None) }}#daftar-pesan"
+                       class="btn-ghost btn-sm mono-text">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                        <span>Sebelumnya</span>
+                    </a>
+                {% else %}
+                    <span class="btn-ghost btn-sm mono-text is-disabled-link" aria-disabled="true">Sebelumnya</span>
+                {% endif %}
+
+                <span class="mono-text feed-page-info">
+                    Hal. {{ page }} / {{ total_pages }} · {{ total_messages }} pesan
+                </span>
+
+                {% if has_next %}
+                    <a href="{{ url_for('main.index', page=page + 1, q=search if search else None, kategori=active_category if active_category else None) }}#daftar-pesan"
+                       class="btn-ghost btn-sm mono-text">
+                        <span>Berikutnya</span>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </a>
+                {% else %}
+                    <span class="btn-ghost btn-sm mono-text is-disabled-link" aria-disabled="true">Berikutnya</span>
+                {% endif %}
+            </nav>
+        {% endif %}
     {% else %}
         <div class="empty-state reveal-item">
             <p class="empty-freq mono-text">00.00 Hz</p>
@@ -144,4 +172,44 @@
         </div>
     {% endif %}
 </section>
+
+<!-- Marquee Card Kecil: Preview Pesan Terakhir -->
+{% if recent_messages %}
+<section class="recent-marquee-section reveal-item" aria-label="Preview pesan terbaru">
+    <div class="marquee-head mono-text">
+        <span>PESAN TERAKHIR</span>
+        <span>{{ recent_messages | length }} FREKUENSI</span>
+    </div>
+    <div class="marquee-viewport">
+        <div class="marquee-track">
+            {% for loop_copy in range(2) %}
+                <div class="marquee-group" {% if loop_copy == 1 %}aria-hidden="true"{% endif %}>
+                    {% for rmsg in recent_messages %}
+                        <a href="{{ url_for('main.view_message', public_id=rmsg.public_id) }}" class="marquee-mini-card">
+                            <div class="marquee-mini-top mono-text">
+                                <span>{{ rmsg.channel_code }}</span>
+                                {% if rmsg.category_label %}
+                                    <span>{{ rmsg.category_label }}</span>
+                                {% endif %}
+                            </div>
+                            <p class="marquee-mini-recipient">{{ rmsg.recipient_name if rmsg.recipient_name else "Tanpa Nama" }}</p>
+                            <p class="marquee-mini-text">
+                                {% if rmsg.is_locked %}
+                                    Pesan terjadwal — menunggu waktu buka
+                                {% elif rmsg.content %}
+                                    {{ rmsg.content | truncate(62, False, '…') }}
+                                {% elif rmsg.has_song %}
+                                    {{ rmsg.song_title }} — {{ rmsg.song_artist }}
+                                {% elif rmsg.has_gif %}
+                                    GIF · {{ rmsg.gif_title or 'Lampiran GIF' }}
+                                {% endif %}
+                            </p>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
 {% endblock %}

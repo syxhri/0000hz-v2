@@ -17,6 +17,7 @@ import requests
 
 from app.config import Config
 from app.db import (
+    count_public_messages,
     create_message,
     get_public_message_by_id,
     get_public_message_by_public_id,
@@ -39,18 +40,37 @@ main_bp = Blueprint("main", __name__)
 
 @main_bp.route("/")
 def index():
-    """Beranda berisi pesan terbaru, pencarian penerima (autocomplete), dan filter kategori."""
+    """Beranda berisi pesan terbaru dengan pagination, autocomplete, filter kategori, dan marquee preview."""
     search = (request.args.get("q") or "").strip()[:80]
     category = " ".join((request.args.get("kategori") or "").split()).lower()[:Config.MAX_CATEGORY_LENGTH]
+    per_page = 8
+
+    try:
+        page = max(1, int(request.args.get("page") or 1))
+    except ValueError:
+        page = 1
 
     categories = list_public_categories()
-    messages = list_public_messages(search=search, category=category)
+    total_messages = count_public_messages(search=search, category=category)
+    total_pages = max(1, (total_messages + per_page - 1) // per_page)
+    if page > total_pages:
+        page = total_pages
+
+    messages = list_public_messages(search=search, category=category, page=page, per_page=per_page)
+    recent_messages = list_public_messages(page=1, per_page=10)
+
     return render_template(
         "index.html",
         messages=messages,
+        recent_messages=recent_messages,
         search=search,
         active_category=category,
         categories=categories,
+        page=page,
+        total_pages=total_pages,
+        total_messages=total_messages,
+        has_prev=page > 1,
+        has_next=page < total_pages,
     )
 
 

@@ -474,8 +474,58 @@ def serialize_message_for_public(
     return base
 
 
-def list_public_messages(search: str = "", category: str = "") -> list[dict]:
-    """Mengambil daftar pesan publik terbaru dengan filter nama penerima dan kategori."""
+def list_public_messages(
+    search: str = "",
+    category: str = "",
+    page: int = 1,
+    per_page: int = 8,
+) -> list[dict]:
+    """Mengambil daftar pesan publik terbaru dengan filter nama penerima, kategori, dan pagination."""
+    clauses = ["is_hidden = 0"]
+    params: list = []
+
+    cleaned_search = (search or "").strip()
+    if cleaned_search:
+        clauses.append("recipient_name ILIKE %s")
+        params.append(f"%{cleaned_search}%")
+
+    cleaned_category = (category or "").strip().lower()[:Config.MAX_CATEGORY_LENGTH]
+    if cleaned_category:
+        clauses.append("category = %s")
+        params.append(cleaned_category)
+
+    safe_page = max(1, int(page or 1))
+    safe_per_page = max(1, min(50, int(per_page or 8)))
+    offset = (safe_page - 1) * safe_per_page
+
+    where_sql = " AND ".join(clauses)
+    sql = f"""
+        SELECT id, public_id, recipient_name, content, category,
+               song_track_id, song_title, song_artist,
+               song_artwork, song_preview_url, song_apple_url,
+               gif_url, gif_title,
+               unlock_at, created_at
+        FROM messages
+        WHERE {where_sql}
+        ORDER BY created_at DESC, id DESC
+        LIMIT %s OFFSET %s
+    """
+    params.extend([safe_per_page, offset])
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            custom_code_map = _build_custom_code_map(cursor)
+            cursor.execute(sql, tuple(params))
+            rows = cursor.fetchall()
+    finally:
+        conn.close()
+
+    return [serialize_message_for_public(row, custom_code_map) for row in rows]
+
+
+def count_public_messages(search: str = "", category: str = "") -> int:
+    """Menghitung total pesan publik yang cocok dengan filter pencarian & kategori."""
     clauses = ["is_hidden = 0"]
     params: list = []
 
@@ -490,28 +540,17 @@ def list_public_messages(search: str = "", category: str = "") -> list[dict]:
         params.append(cleaned_category)
 
     where_sql = " AND ".join(clauses)
-    sql = f"""
-        SELECT id, public_id, recipient_name, content, category,
-               song_track_id, song_title, song_artist,
-               song_artwork, song_preview_url, song_apple_url,
-               gif_url, gif_title,
-               unlock_at, created_at
-        FROM messages
-        WHERE {where_sql}
-        ORDER BY created_at DESC, id DESC
-        LIMIT 100
-    """
+    sql = f"SELECT COUNT(*) AS total FROM messages WHERE {where_sql}"
 
     conn = get_connection()
     try:
         with conn.cursor() as cursor:
-            custom_code_map = _build_custom_code_map(cursor)
             cursor.execute(sql, tuple(params))
-            rows = cursor.fetchall()
+            row = cursor.fetchone()
     finally:
         conn.close()
 
-    return [serialize_message_for_public(row, custom_code_map) for row in rows]
+    return int((row or {}).get("total") or 0)
 
 
 def suggest_recipients(query: str = "", limit: int = 8) -> list[str]:
