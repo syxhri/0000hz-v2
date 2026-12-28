@@ -173,6 +173,9 @@ def _create_tables(cursor) -> None:
     cursor.execute(
         "ALTER TABLE messages ADD COLUMN IF NOT EXISTS views_count INTEGER NOT NULL DEFAULT 0"
     )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS song_explicit SMALLINT NOT NULL DEFAULT 0"
+    )
 
     # Tabel balasan anonim per frekuensi
     cursor.execute(
@@ -509,6 +512,7 @@ def serialize_message_for_public(
         "gif_proxy_url": f"/api/gif-proxy?url={quote(gif_url, safe='')}" if has_gif else "",
         "song_title": song_title,
         "song_artist": song_artist,
+        "song_explicit": bool(row.get("song_explicit")) if has_song else False,
         "song_artwork": sanitize_http_url(row.get("song_artwork") or "") if has_song else "",
         "song_preview_url": preview_url,
         "audio_proxy_url": _build_audio_proxy_url(preview_url, song_title, song_artist),
@@ -550,6 +554,7 @@ def list_public_messages(
         SELECT id, public_id, recipient_name, content, category,
                song_track_id, song_title, song_artist,
                song_artwork, song_preview_url, song_apple_url,
+               song_explicit,
                gif_url, gif_title,
                allow_replies, views_count,
                (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
@@ -670,6 +675,7 @@ def get_public_message_by_id(message_id: int) -> dict | None:
                 SELECT id, public_id, recipient_name, content, category,
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
+                       song_explicit,
                        gif_url, gif_title,
                        allow_replies, views_count,
                        (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
@@ -703,6 +709,7 @@ def get_public_message_by_public_id(public_id: str) -> dict | None:
                 SELECT id, public_id, recipient_name, content, category,
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
+                       song_explicit,
                        gif_url, gif_title,
                        allow_replies, views_count,
                        (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
@@ -732,6 +739,7 @@ def create_message(
     song_artwork: str,
     song_preview_url: str,
     song_apple_url: str,
+    song_explicit: bool = False,
     gif_url: str = "",
     gif_title: str = "",
     sender_ip: str = "",
@@ -756,12 +764,13 @@ def create_message(
                             public_id, recipient_name, content, category,
                             song_track_id, song_title, song_artist,
                             song_artwork, song_preview_url, song_apple_url,
+                            song_explicit,
                             gif_url, gif_title,
                             sender_ip, sender_user_agent, sender_browser,
                             sender_language, sender_fingerprint,
                             allow_replies, reply_token,
                             unlock_at, created_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             public_id,
@@ -774,6 +783,7 @@ def create_message(
                             sanitize_http_url(song_artwork),
                             sanitize_http_url(song_preview_url),
                             sanitize_http_url(song_apple_url),
+                            1 if song_explicit else 0,
                             sanitize_http_url(gif_url),
                             (gif_title or "").strip()[:120],
                             (sender_ip or "").strip()[:64],
@@ -1046,6 +1056,7 @@ def get_message_reply_inbox(public_id: str, reply_token: str) -> tuple[dict | No
                 SELECT id, public_id, recipient_name, content, category,
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
+                       song_explicit,
                        gif_url, gif_title,
                        allow_replies, reply_token, views_count,
                        (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,

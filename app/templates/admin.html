@@ -65,7 +65,7 @@
             {% endfor %}
         </div>
     {% else %}
-        <p class="field-hint">Belum ada admin tambahan. Saat ini hanya akun utama (Owner / ADMIN_PASSWORD) yang aktif.</p>
+        <p class="field-hint">Belum ada admin tambahan.</p>
     {% endif %}
 </section>
 
@@ -82,7 +82,7 @@
             <option value="visible" {% if active_status == 'visible' %}selected{% endif %}>Tayang</option>
             <option value="hidden" {% if active_status == 'hidden' %}selected{% endif %}>Tersembunyi</option>
             <option value="locked" {% if active_status == 'locked' %}selected{% endif %}>Terjadwal</option>
-            <option value="replies" {% if active_status == 'replies' %}selected{% endif %}>Mode Balasan (NGL)</option>
+            <option value="replies" {% if active_status == 'replies' %}selected{% endif %}>Balasan Aktif</option>
         </select>
         <select name="kategori" class="form-select mono-text" aria-label="Filter kategori">
             <option value="">Semua Kategori</option>

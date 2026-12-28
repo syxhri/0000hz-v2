@@ -70,6 +70,8 @@
     const hiddenArtwork = document.getElementById("song_artwork");
     const hiddenPreview = document.getElementById("song_preview_url");
     const hiddenApple = document.getElementById("song_apple_url");
+    const hiddenExplicit = document.getElementById("song_explicit");
+    const selectedExplicit = document.getElementById("selected-song-explicit");
 
     let debounceTimer = null;
     let activeAbortController = null;
@@ -87,6 +89,8 @@
         hiddenArtwork.value = song.artwork || "";
         hiddenPreview.value = song.previewUrl || "";
         hiddenApple.value = song.appleMusicUrl || "";
+        if (hiddenExplicit) hiddenExplicit.value = song.explicit ? "1" : "0";
+        if (selectedExplicit) selectedExplicit.classList.toggle("is-hidden", !song.explicit);
 
         selectedTitle.textContent = song.title || "";
         selectedArtist.textContent = song.artist || "";
@@ -111,6 +115,8 @@
         hiddenArtwork.value = "";
         hiddenPreview.value = "";
         hiddenApple.value = "";
+        if (hiddenExplicit) hiddenExplicit.value = "0";
+        if (selectedExplicit) selectedExplicit.classList.add("is-hidden");
 
         selectedBox.classList.add("is-hidden");
         statusEl.textContent = "";
@@ -143,9 +149,8 @@
             return;
         }
 
-        const srcLabel = meta && meta.source ? meta.source.toUpperCase() : "KATALOG";
         const totalText = meta && meta.total ? " dari " + meta.total : "";
-        statusEl.textContent = "Menampilkan " + songs.length + totalText + " lagu (" + srcLabel + "):";
+        statusEl.textContent = "Menampilkan " + songs.length + totalText + " lagu:";
 
         songs.forEach(function (song, index) {
             const item = document.createElement("div");
@@ -177,6 +182,14 @@
             const titleEl = document.createElement("p");
             titleEl.className = "song-title";
             titleEl.textContent = song.title;
+            if (song.explicit) {
+                const exp = document.createElement("span");
+                exp.className = "explicit-badge";
+                exp.title = "Explicit";
+                exp.textContent = "E";
+                titleEl.appendChild(document.createTextNode(" "));
+                titleEl.appendChild(exp);
+            }
 
             const artistEl = document.createElement("p");
             artistEl.className = "song-artist";

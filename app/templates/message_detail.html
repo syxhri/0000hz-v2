@@ -144,7 +144,7 @@
                         </div>
 
                         <div class="detail-song-meta">
-                            <p class="detail-song-title">{{ message.song_title }}</p>
+                            <p class="detail-song-title">{{ message.song_title }}{% if message.song_explicit %} <span class="explicit-badge" title="Explicit">E</span>{% endif %}</p>
                             <p class="detail-song-artist">{{ message.song_artist }}</p>
                             <div class="detail-wave-mini" aria-hidden="true">
                                 <span></span><span></span><span></span><span></span><span></span><span></span>
@@ -384,7 +384,7 @@
                             <button type="button" class="btn-ghost btn-sm mono-text" id="apply-font-url-btn">Pakai</button>
                         </div>
                     </div>
-                    <p class="field-hint">Mendukung `.ttf`, `.otf`, `.woff`, `.woff2` (maks 5 MB) dengan validasi signature file, atau tautan HTTPS langsung.</p>
+                    <p class="field-hint">Format `.ttf`, `.otf`, `.woff`, `.woff2` (maks 5 MB) atau tautan font langsung.</p>
                 </div>
             </div>
 
@@ -418,7 +418,7 @@
                 <canvas id="export-editor-canvas" class="export-editor-canvas" aria-label="Editor interaktif preview kartu PNG"></canvas>
                 <img id="export-preview-img" class="is-hidden" alt="Preview kartu pesan dalam format PNG">
             </div>
-            <p class="field-hint export-editor-hint">Klik elemen lalu seret untuk pindah · Scroll/+/- zoom · Delete hapus · Esc batal pilih · Ctrl+Z/Y undo/redo.</p>
+            <p class="field-hint export-editor-hint">Seret untuk pindah · scroll atau +/- untuk zoom · Delete untuk hapus.</p>
 
             <div class="export-primary-actions">
                 <a id="export-download-link" class="btn-primary btn-sm" download="0000hz-{{ message.public_id }}.png">
@@ -482,7 +482,7 @@
         <!-- Bagian Balasan Anonim (Mode NGL) -->
         <section class="detail-reply-section reveal-item" id="bagian-balasan" aria-label="Balas pesan anonim">
             <div class="detail-page-head mono-text">
-                <span>BALAS ANONIM · MODE NGL</span>
+                <span>BALASAN ANONIM</span>
                 <span>{{ message.replies_count }} balasan</span>
             </div>
 

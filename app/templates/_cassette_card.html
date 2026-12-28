@@ -12,9 +12,6 @@
             {% if msg.is_capsule %}
                 <span class="capsule-tag">{% if msg.is_locked %}TERJADWAL{% else %}TERBUKA{% endif %}</span>
             {% endif %}
-            {% if msg.allow_replies and not msg.is_locked %}
-                <span class="capsule-tag">NGL</span>
-            {% endif %}
             {% if msg.category_label %}
                 <span class="category-stamp">{{ msg.category_label }}</span>
             {% endif %}
@@ -97,7 +94,7 @@
                             {% endif %}
 
                             <div class="song-info">
-                                <p class="song-title">{{ msg.song_title }}</p>
+                                <p class="song-title">{{ msg.song_title }}{% if msg.song_explicit %} <span class="explicit-badge" title="Explicit">E</span>{% endif %}</p>
                                 <p class="song-artist">{{ msg.song_artist }}</p>
                             </div>
 
@@ -130,7 +127,7 @@
                 {% endif %}
             </div>
             <div class="card-secret-curtain mono-text" aria-hidden="true">
-                <span>FREKUENSI TERSEMBUNYI · KLIK MATA</span>
+                <span>Pesan tersembunyi</span>
             </div>
         </div>
     {% endif %}

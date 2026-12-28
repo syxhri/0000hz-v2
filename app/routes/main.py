@@ -182,6 +182,7 @@ def send_message():
     song_artwork = (request.form.get("song_artwork") or "").strip()[:500]
     song_preview_url = (request.form.get("song_preview_url") or "").strip()[:500]
     song_apple_url = (request.form.get("song_apple_url") or "").strip()[:500]
+    song_explicit = request.form.get("song_explicit") == "1"
 
     gif_url = (request.form.get("gif_url") or "").strip()[:500]
     gif_title = (request.form.get("gif_title") or "").strip()[:120]
@@ -205,6 +206,7 @@ def send_message():
         "song_artwork": song_artwork,
         "song_preview_url": song_preview_url,
         "song_apple_url": song_apple_url,
+        "song_explicit": "1" if song_explicit else "0",
         "gif_url": gif_url,
         "gif_title": gif_title,
         "allow_replies": allow_replies,
@@ -284,6 +286,7 @@ def send_message():
         song_artwork=song_artwork,
         song_preview_url=song_preview_url,
         song_apple_url=song_apple_url,
+        song_explicit=song_explicit,
         gif_url=gif_url,
         gif_title=gif_title,
         sender_ip=sender_meta["sender_ip"],
@@ -298,7 +301,7 @@ def send_message():
 
     if allow_replies and reply_token:
         flash(
-            "Pesan dengan mode balasan aktif berhasil dikirim! Simpan tautan rahasia ini untuk melihat & mengexport semua balasan.",
+            "Pesan terkirim. Simpan tautan ini untuk membaca dan mengunduh balasan.",
             "success",
         )
         return redirect(

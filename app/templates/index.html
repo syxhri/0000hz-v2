@@ -210,23 +210,13 @@
                             </div>
                             <div class="marquee-mini-foot mono-text">
                                 {% if not rmsg.is_locked %}
-                                    <button type="button"
-                                            class="eye-toggle-btn eye-toggle-btn-sm mono-text"
-                                            data-toggle-view="{{ rmsg.public_id }}"
-                                            aria-pressed="false"
-                                            aria-label="Lihat atau sembunyikan preview">
-                                        <svg class="hz-eye-icon hz-eye-closed" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <path d="M2.5 12s3.8-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.8 6.5-9.5 6.5S2.5 12 2.5 12z"></path>
-                                            <circle cx="12" cy="12" r="2.2"></circle>
-                                            <line x1="4" y1="4" x2="20" y2="20"></line>
-                                        </svg>
-                                        <svg class="hz-eye-icon hz-eye-open" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <span class="marquee-views-pill" title="Jumlah views">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M2.5 12s3.8-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.8 6.5-9.5 6.5S2.5 12 2.5 12z"></path>
                                             <circle cx="12" cy="12" r="2.6"></circle>
-                                            <circle cx="12" cy="12" r="0.8" fill="currentColor"></circle>
                                         </svg>
-                                        <span class="eye-view-count" data-views-for="{{ rmsg.public_id }}">{{ rmsg.views_count }}</span>
-                                    </button>
+                                        <span>{{ rmsg.views_count }}</span>
+                                    </span>
                                 {% else %}
                                     <span>Terkunci</span>
                                 {% endif %}

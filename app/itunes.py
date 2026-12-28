@@ -87,6 +87,7 @@ def _search_deezer(query: str, page: int, limit: int) -> dict:
             "appleMusicUrl": links["apple_music_url"],
             "spotifyUrl": links["spotify_url"],
             "ytMusicUrl": links["yt_music_url"],
+            "explicit": bool(item.get("explicit_lyrics")),
             "source": "deezer",
         })
 
@@ -145,6 +146,7 @@ def _search_itunes(query: str, page: int, limit: int) -> dict:
             "appleMusicUrl": links["apple_music_url"],
             "spotifyUrl": links["spotify_url"],
             "ytMusicUrl": links["yt_music_url"],
+            "explicit": (item.get("trackExplicitness") or "").lower() == "explicit",
             "source": "itunes",
         })
 
