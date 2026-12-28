@@ -311,7 +311,55 @@ def _build_audio_proxy_url(preview_url: str) -> str:
     return preview_url
 
 
-def serialize_message_for_public(row: dict) -> dict:
+def _resolve_category_meta(category: str, custom_code_map: dict[str, str] | None = None) -> dict[str, str]:
+    """Mengembalikan label dan kode channel unik untuk kategori bawaan maupun custom."""
+    key = (category or "").strip().lower()
+    if not key:
+        return {"label": "", "code": "CH-00"}
+    if key in CATEGORY_META:
+        return CATEGORY_META[key]
+    if custom_code_map and key in custom_code_map:
+        return {"label": key.title(), "code": custom_code_map[key]}
+    # Fallback kode deterministik berbasis hash stabil (bukan selalu CH-00)
+    idx = (sum(ord(ch) * (i + 1) for i, ch in enumerate(key)) % 89) + 10
+    return {"label": key.title(), "code": f"CH-{idx:02d}"}
+
+
+def _build_custom_code_map(cursor) -> dict[str, str]:
+    """Menyusun peta kode channel berurutan (CH-05, CH-06, ...) untuk kategori custom."""
+    cursor.execute(
+        """
+        SELECT DISTINCT category
+        FROM messages
+        WHERE is_hidden = 0 AND category IS NOT NULL AND category <> ''
+        ORDER BY category ASC
+        """
+    )
+    rows = cursor.fetchall()
+    code_map: dict[str, str] = {}
+    next_num = len(CATEGORY_META) + 1
+    for row in rows:
+        key = (row.get("category") or "").strip().lower()
+        if key and key not in CATEGORY_META and key not in code_map:
+            code_map[key] = f"CH-{next_num:02d}"
+            next_num += 1
+    return code_map
+
+
+def _get_custom_code_map() -> dict[str, str]:
+    """Membuka koneksi singkat untuk membangun peta kode kategori custom."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            return _build_custom_code_map(cursor)
+    finally:
+        conn.close()
+
+
+def serialize_message_for_public(
+    row: dict,
+    custom_code_map: dict[str, str] | None = None,
+) -> dict:
     """Menyiapkan data pesan untuk publik.
 
     PENTING: Bila pesan terjadwal belum terbuka (now < unlock_at),
@@ -319,15 +367,16 @@ def serialize_message_for_public(row: dict) -> dict:
     """
     unlock_at = row.get("unlock_at")
     is_locked = unlock_at is not None and now_utc_naive() < unlock_at
-    category = row["category"]
-    cat_meta = CATEGORY_META.get(category, {"label": category.title(), "code": "CH-00"})
+    category = (row.get("category") or "").strip().lower()
+    cat_meta = _resolve_category_meta(category, custom_code_map)
     public_id = (row.get("public_id") or "").strip() or str(row["id"])
+    recipient_name = (row.get("recipient_name") or "").strip()
 
     base = {
         "id": row["id"],
         "public_id": public_id,
         "share_path": f"/p/{public_id}",
-        "recipient_name": row["recipient_name"],
+        "recipient_name": recipient_name,
         "category": category,
         "category_label": cat_meta["label"],
         "channel_code": cat_meta["code"],
@@ -342,17 +391,25 @@ def serialize_message_for_public(row: dict) -> dict:
         base["unlock_at_display"] = format_wita_display(unlock_at)
         return base
 
-    links = build_music_links(
-        row["song_title"],
-        row["song_artist"],
-        row.get("song_apple_url") or "",
+    song_title = (row.get("song_title") or "").strip()
+    song_artist = (row.get("song_artist") or "").strip()
+    has_song = bool(song_title and song_artist)
+    links = (
+        build_music_links(
+            song_title,
+            song_artist,
+            row.get("song_apple_url") or "",
+        )
+        if has_song
+        else {"apple_music_url": "", "spotify_url": "", "yt_music_url": ""}
     )
-    preview_url = sanitize_http_url(row.get("song_preview_url") or "")
+    preview_url = sanitize_http_url(row.get("song_preview_url") or "") if has_song else ""
     base.update({
-        "content": row["content"],
-        "song_title": row["song_title"],
-        "song_artist": row["song_artist"],
-        "song_artwork": sanitize_http_url(row.get("song_artwork") or ""),
+        "content": (row.get("content") or "").strip(),
+        "has_song": has_song,
+        "song_title": song_title,
+        "song_artist": song_artist,
+        "song_artwork": sanitize_http_url(row.get("song_artwork") or "") if has_song else "",
         "song_preview_url": preview_url,
         "audio_proxy_url": _build_audio_proxy_url(preview_url),
         "apple_music_url": links["apple_music_url"],
@@ -394,36 +451,69 @@ def list_public_messages(search: str = "", category: str = "") -> list[dict]:
     conn = get_connection()
     try:
         with conn.cursor() as cursor:
+            custom_code_map = _build_custom_code_map(cursor)
             cursor.execute(sql, tuple(params))
             rows = cursor.fetchall()
     finally:
         conn.close()
 
-    return [serialize_message_for_public(row) for row in rows]
+    return [serialize_message_for_public(row, custom_code_map) for row in rows]
+
+
+def suggest_recipients(query: str = "", limit: int = 8) -> list[str]:
+    """Mengembalikan saran nama penerima unik untuk autocomplete pencarian."""
+    cleaned = (query or "").strip()
+    safe_limit = max(1, min(15, int(limit or 8)))
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            if cleaned:
+                cursor.execute(
+                    """
+                    SELECT DISTINCT recipient_name
+                    FROM messages
+                    WHERE is_hidden = 0
+                      AND recipient_name IS NOT NULL
+                      AND recipient_name <> ''
+                      AND recipient_name ILIKE %s
+                    ORDER BY recipient_name ASC
+                    LIMIT %s
+                    """,
+                    (f"%{cleaned}%", safe_limit),
+                )
+            else:
+                cursor.execute(
+                    """
+                    SELECT recipient_name
+                    FROM messages
+                    WHERE is_hidden = 0
+                      AND recipient_name IS NOT NULL
+                      AND recipient_name <> ''
+                    GROUP BY recipient_name
+                    ORDER BY MAX(created_at) DESC
+                    LIMIT %s
+                    """,
+                    (safe_limit,),
+                )
+            rows = cursor.fetchall()
+    finally:
+        conn.close()
+    return [r["recipient_name"] for r in rows if (r.get("recipient_name") or "").strip()]
 
 
 def list_public_categories() -> dict[str, dict[str, str]]:
-    """Mengembalikan kategori bawaan ditambah kategori custom yang dipakai pesan publik."""
+    """Mengembalikan kategori bawaan ditambah kategori custom yang dipakai pesan publik dengan kode unik."""
     categories = dict(CATEGORY_META)
     conn = get_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT DISTINCT category
-                FROM messages
-                WHERE is_hidden = 0
-                ORDER BY category ASC
-                """
-            )
-            rows = cursor.fetchall()
+            custom_code_map = _build_custom_code_map(cursor)
     finally:
         conn.close()
 
-    for row in rows:
-        key = (row.get("category") or "").strip().lower()
+    for key, code in custom_code_map.items():
         if key and key not in categories:
-            categories[key] = {"label": key.title(), "code": "CUSTOM"}
+            categories[key] = {"label": key.title(), "code": code}
     return categories
 
 
@@ -432,6 +522,7 @@ def get_public_message_by_id(message_id: int) -> dict | None:
     conn = get_connection()
     try:
         with conn.cursor() as cursor:
+            custom_code_map = _build_custom_code_map(cursor)
             cursor.execute(
                 """
                 SELECT id, public_id, recipient_name, content, category,
@@ -449,7 +540,7 @@ def get_public_message_by_id(message_id: int) -> dict | None:
 
     if not row:
         return None
-    return serialize_message_for_public(row)
+    return serialize_message_for_public(row, custom_code_map)
 
 
 def get_public_message_by_public_id(public_id: str) -> dict | None:
@@ -461,6 +552,7 @@ def get_public_message_by_public_id(public_id: str) -> dict | None:
     conn = get_connection()
     try:
         with conn.cursor() as cursor:
+            custom_code_map = _build_custom_code_map(cursor)
             cursor.execute(
                 """
                 SELECT id, public_id, recipient_name, content, category,
@@ -478,7 +570,7 @@ def get_public_message_by_public_id(public_id: str) -> dict | None:
 
     if not row:
         return None
-    return serialize_message_for_public(row)
+    return serialize_message_for_public(row, custom_code_map)
 
 
 def create_message(
@@ -559,7 +651,7 @@ def list_all_messages_for_admin() -> list[dict]:
     for row in rows:
         unlock_at = row.get("unlock_at")
         is_locked = unlock_at is not None and now < unlock_at
-        cat_meta = CATEGORY_META.get(row["category"], {"label": row["category"].title(), "code": "CH-00"})
+        cat_meta = _resolve_category_meta(row.get("category") or "", None)
         items.append({
             "id": row["id"],
             "recipient_name": row["recipient_name"],

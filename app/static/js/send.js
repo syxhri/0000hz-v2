@@ -1,19 +1,27 @@
 /**
  * 00.00 Hz — Skrip halaman Kirim Pesan:
  * 1. Penghitung karakter (maks 500)
- * 2. Pencarian lagu iTunes melalui backend (/api/songs/search) dengan debounce
- * 3. Pemilihan lagu & pratinjau aman (tanpa innerHTML dari input pengguna)
- * 4. Toggle kapsul waktu (WITA)
+ * 2. Pencarian lagu Deezer (fallback iTunes) melalui backend dengan pagination
+ * 3. Pemilihan kategori via dropdown list + opsi kategori custom
+ * 4. Validasi fleksibel: semua opsional kecuali minimal nama penerima atau isi pesan
+ *    (bila nama penerima kosong, isi pesan WAJIB diisi)
+ * 5. Toggle jadwal buka (otomatis sesuai zona waktu perangkat)
  */
 
 (function () {
     "use strict";
 
+    const SVG_PLAY =
+        '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+
     // =========================================================================
-    // 1. Penghitung Karakter Isi Pesan
+    // 1. Penghitung Karakter Isi Pesan & Status Wajib Dinamis
     // =========================================================================
+    const recipientEl = document.getElementById("recipient_name");
     const contentEl = document.getElementById("content");
     const counterEl = document.getElementById("char-counter");
+    const contentReqLabel = document.getElementById("content-req-label");
+    const inlineErrorEl = document.getElementById("form-inline-error");
 
     function updateCounter() {
         if (!contentEl || !counterEl) return;
@@ -23,17 +31,32 @@
         counterEl.classList.toggle("is-limit", len >= 500);
     }
 
+    function syncOptionalHints() {
+        if (!contentReqLabel || !recipientEl) return;
+        const hasRecipient = recipientEl.value.trim().length > 0;
+        contentReqLabel.textContent = hasRecipient ? "OPSIONAL" : "WAJIB JIKA NAMA KOSONG";
+        contentReqLabel.classList.toggle("is-active-req", !hasRecipient);
+    }
+
     if (contentEl) {
         updateCounter();
         contentEl.addEventListener("input", updateCounter);
     }
+    if (recipientEl) {
+        syncOptionalHints();
+        recipientEl.addEventListener("input", syncOptionalHints);
+    }
 
     // =========================================================================
-    // 2. Pencarian Lagu iTunes (Debounce 350ms)
+    // 2. Pencarian Lagu dengan Pagination (Deezer + Fallback iTunes)
     // =========================================================================
     const searchInput = document.getElementById("song-search-input");
     const statusEl = document.getElementById("song-search-status");
     const resultsList = document.getElementById("song-results-list");
+    const paginationEl = document.getElementById("song-pagination");
+    const prevBtn = document.getElementById("song-prev-btn");
+    const nextBtn = document.getElementById("song-next-btn");
+    const pageLabelEl = document.getElementById("song-page-label");
 
     const selectedBox = document.getElementById("selected-song-box");
     const selectedArtwork = document.getElementById("selected-song-artwork");
@@ -50,6 +73,10 @@
 
     let debounceTimer = null;
     let activeAbortController = null;
+    let currentQuery = "";
+    let currentPage = 1;
+    let currentHasMore = false;
+    const PAGE_LIMIT = 10;
 
     function selectSong(song) {
         if (window.ZeroHzAudio) window.ZeroHzAudio.stop();
@@ -72,10 +99,8 @@
         }
 
         selectedBox.classList.remove("is-hidden");
-        selectedBox.classList.remove("pop-in");
-        void selectedBox.offsetWidth;
-        selectedBox.classList.add("pop-in");
         resultsList.replaceChildren();
+        if (paginationEl) paginationEl.classList.add("is-hidden");
         statusEl.textContent = "Lagu dipilih.";
     }
 
@@ -96,15 +121,31 @@
         clearSongBtn.addEventListener("click", clearSelectedSong);
     }
 
-    function renderSongResults(songs) {
+    function updatePaginationUI(page, hasMore, total) {
+        if (!paginationEl || !prevBtn || !nextBtn || !pageLabelEl) return;
+        currentPage = page;
+        currentHasMore = Boolean(hasMore);
+
+        const showNav = page > 1 || currentHasMore;
+        paginationEl.classList.toggle("is-hidden", !showNav);
+        prevBtn.disabled = page <= 1;
+        nextBtn.disabled = !currentHasMore;
+        const totalPages = total > 0 ? Math.max(page, Math.ceil(total / PAGE_LIMIT)) : null;
+        pageLabelEl.textContent = totalPages ? "Hal. " + page + " / " + totalPages : "Hal. " + page;
+    }
+
+    function renderSongResults(songs, meta) {
         resultsList.replaceChildren();
 
         if (!songs || songs.length === 0) {
             statusEl.textContent = "Lagu tidak ditemukan. Coba kata kunci lain.";
+            if (paginationEl) paginationEl.classList.add("is-hidden");
             return;
         }
 
-        statusEl.textContent = "Menampilkan " + songs.length + " lagu:";
+        const srcLabel = meta && meta.source ? meta.source.toUpperCase() : "KATALOG";
+        const totalText = meta && meta.total ? " dari " + meta.total : "";
+        statusEl.textContent = "Menampilkan " + songs.length + totalText + " lagu (" + srcLabel + "):";
 
         songs.forEach(function (song, index) {
             const item = document.createElement("div");
@@ -159,7 +200,7 @@
 
                 const iconSpan = document.createElement("span");
                 iconSpan.className = "preview-icon";
-                iconSpan.textContent = "▶";
+                iconSpan.innerHTML = SVG_PLAY;
                 const lblSpan = document.createElement("span");
                 lblSpan.className = "preview-label";
                 lblSpan.textContent = "30 dtk";
@@ -181,33 +222,46 @@
             item.appendChild(actions);
             resultsList.appendChild(item);
         });
+
+        updatePaginationUI(meta.page || 1, meta.hasMore, meta.total || 0);
     }
 
-    async function performSongSearch(query) {
+    async function performSongSearch(query, page) {
         if (activeAbortController) {
             activeAbortController.abort();
         }
         activeAbortController = new AbortController();
+        currentQuery = query;
 
         statusEl.textContent = "Mencari lagu...";
         statusEl.classList.add("is-loading");
         try {
-            const resp = await fetch("/api/songs/search?q=" + encodeURIComponent(query), {
-                signal: activeAbortController.signal,
-                headers: { Accept: "application/json" },
-            });
+            const resp = await fetch(
+                "/api/songs/search?q=" +
+                    encodeURIComponent(query) +
+                    "&page=" +
+                    encodeURIComponent(page) +
+                    "&limit=" +
+                    PAGE_LIMIT,
+                {
+                    signal: activeAbortController.signal,
+                    headers: { Accept: "application/json" },
+                }
+            );
             const data = await resp.json();
             statusEl.classList.remove("is-loading");
             if (!resp.ok) {
                 resultsList.replaceChildren();
+                if (paginationEl) paginationEl.classList.add("is-hidden");
                 statusEl.textContent = data.error || "Gagal mencari lagu. Coba lagi.";
                 return;
             }
-            renderSongResults(data.results || []);
+            renderSongResults(data.results || [], data);
         } catch (err) {
             if (err.name === "AbortError") return;
             statusEl.classList.remove("is-loading");
             resultsList.replaceChildren();
+            if (paginationEl) paginationEl.classList.add("is-hidden");
             statusEl.textContent = "Tidak dapat terhubung ke server pencarian lagu.";
         }
     }
@@ -219,19 +273,35 @@
 
             if (q.length < 2) {
                 resultsList.replaceChildren();
+                if (paginationEl) paginationEl.classList.add("is-hidden");
                 statusEl.classList.remove("is-loading");
                 statusEl.textContent = q.length === 1 ? "Ketik minimal 2 huruf..." : "";
                 return;
             }
 
             debounceTimer = window.setTimeout(function () {
-                performSongSearch(q);
-            }, 350);
+                performSongSearch(q, 1);
+            }, 340);
+        });
+    }
+
+    if (prevBtn) {
+        prevBtn.addEventListener("click", function () {
+            if (currentQuery && currentPage > 1) {
+                performSongSearch(currentQuery, currentPage - 1);
+            }
+        });
+    }
+    if (nextBtn) {
+        nextBtn.addEventListener("click", function () {
+            if (currentQuery && currentHasMore) {
+                performSongSearch(currentQuery, currentPage + 1);
+            }
         });
     }
 
     // =========================================================================
-    // 3. Toggle Jadwal Buka (Otomatis sesuai timezone pengunjung)
+    // 3. Toggle Jadwal Buka (Otomatis sesuai zona waktu pengunjung)
     // =========================================================================
     const capsuleCheckbox = document.getElementById("enable_capsule");
     const capsuleFields = document.getElementById("capsule-time-fields");
@@ -241,7 +311,7 @@
 
     function getLocalTzInfo() {
         const now = new Date();
-        const offsetMin = now.getTimezoneOffset(); // WIB=-420, WITA=-480, WIT=-540
+        const offsetMin = now.getTimezoneOffset();
         const utcHours = -offsetMin / 60;
         const sign = utcHours >= 0 ? "+" : "-";
         const absHours = Math.abs(utcHours);
@@ -254,18 +324,6 @@
         if (offsetMin === -420) shortName = "WIB";
         else if (offsetMin === -480) shortName = "WITA";
         else if (offsetMin === -540) shortName = "WIT";
-        else {
-            try {
-                const parts = new Intl.DateTimeFormat("id-ID", {
-                    timeZoneName: "short",
-                }).formatToParts(now);
-                const tzPart = parts.find(function (p) {
-                    return p.type === "timeZoneName";
-                });
-                if (tzPart && tzPart.value) shortName = tzPart.value;
-            } catch (_) {}
-        }
-
         return { offsetMin: offsetMin, shortName: shortName, utcLabel: utcLabel };
     }
 
@@ -288,9 +346,7 @@
 
     function syncVisitorTimezoneOnSend() {
         const tz = getLocalTzInfo();
-        if (tzOffsetInput) {
-            tzOffsetInput.value = String(tz.offsetMin);
-        }
+        if (tzOffsetInput) tzOffsetInput.value = String(tz.offsetMin);
         document.querySelectorAll(".js-tz-short").forEach(function (el) {
             el.textContent = tz.shortName;
         });
@@ -301,8 +357,7 @@
                     : tz.shortName + " / " + tz.utcLabel;
         });
         if (unlockAtInput) {
-            const minDate = new Date(Date.now() + 2 * 60 * 1000);
-            unlockAtInput.min = toDatetimeLocalValue(minDate);
+            unlockAtInput.min = toDatetimeLocalValue(new Date(Date.now() + 2 * 60 * 1000));
         }
         if (sendLocalClock) {
             try {
@@ -325,9 +380,7 @@
         if (!capsuleCheckbox || !capsuleFields) return;
         const enabled = capsuleCheckbox.checked;
         capsuleFields.classList.toggle("is-open", enabled);
-        if (unlockAtInput) {
-            unlockAtInput.required = enabled;
-        }
+        if (unlockAtInput) unlockAtInput.required = enabled;
     }
 
     if (capsuleCheckbox) {
@@ -336,18 +389,17 @@
     }
 
     // =========================================================================
-    // 3b. Toggle Kategori Custom
+    // 4. Dropdown Kategori + Opsi Custom
     // =========================================================================
-    const categoryRadios = document.querySelectorAll('input[name="category"]');
+    const categorySelect = document.getElementById("category-select");
     const customCategoryWrap = document.getElementById("custom-category-wrap");
     const customCategoryInput = document.getElementById("custom_category");
 
     function syncCustomCategory(shouldFocus) {
-        if (!customCategoryWrap || !customCategoryInput) return;
-        const checked = document.querySelector('input[name="category"]:checked');
-        const isCustom = checked && checked.value === "__custom__";
-        customCategoryWrap.classList.toggle("is-open", Boolean(isCustom));
-        customCategoryInput.required = Boolean(isCustom);
+        if (!categorySelect || !customCategoryWrap || !customCategoryInput) return;
+        const isCustom = categorySelect.value === "__custom__";
+        customCategoryWrap.classList.toggle("is-open", isCustom);
+        customCategoryInput.required = isCustom;
         if (isCustom && shouldFocus) {
             window.setTimeout(function () {
                 customCategoryInput.focus();
@@ -355,25 +407,40 @@
         }
     }
 
-    if (categoryRadios.length > 0) {
+    if (categorySelect) {
         syncCustomCategory(false);
-        categoryRadios.forEach(function (radio) {
-            radio.addEventListener("change", function () {
-                syncCustomCategory(true);
-            });
+        categorySelect.addEventListener("change", function () {
+            syncCustomCategory(true);
         });
     }
 
     // =========================================================================
-    // 4. Validasi Ringan Sebelum Kirim
+    // 5. Validasi Fleksibel Sebelum Kirim
     // =========================================================================
     const form = document.getElementById("send-message-form");
     if (form) {
         form.addEventListener("submit", function (event) {
-            if (!hiddenTitle.value.trim() || !hiddenArtist.value.trim()) {
+            const hasRecipient = recipientEl && recipientEl.value.trim().length > 0;
+            const hasContent = contentEl && contentEl.value.trim().length > 0;
+            const hasSong =
+                hiddenTitle && hiddenArtist && hiddenTitle.value.trim() && hiddenArtist.value.trim();
+
+            if (!hasRecipient && !hasContent) {
                 event.preventDefault();
-                statusEl.textContent = "Pilih satu lagu terlebih dahulu sebelum mengirim pesan.";
-                if (searchInput) searchInput.focus();
+                const msg = hasSong
+                    ? "Jika nama penerima kosong, isi pesan wajib diisi (tidak boleh hanya musik)."
+                    : "Isi minimal nama penerima atau isi pesan.";
+                if (inlineErrorEl) {
+                    inlineErrorEl.textContent = msg;
+                    inlineErrorEl.classList.remove("is-hidden");
+                    inlineErrorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+                if (contentEl) contentEl.focus();
+                return;
+            }
+
+            if (inlineErrorEl) {
+                inlineErrorEl.classList.add("is-hidden");
             }
         });
     }

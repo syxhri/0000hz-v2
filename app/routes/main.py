@@ -1,4 +1,4 @@
-"""Rute publik: beranda, kirim pesan, pencarian lagu iTunes, dan API kapsul waktu."""
+"""Rute publik: beranda, detail pesan terpisah, kirim pesan, pencarian lagu dengan pagination, dan API kapsul waktu."""
 
 from datetime import timedelta
 from flask import (
@@ -17,14 +17,14 @@ import requests
 
 from app.config import Config
 from app.db import (
-    CATEGORY_META,
     create_message,
     get_public_message_by_id,
     get_public_message_by_public_id,
     list_public_categories,
     list_public_messages,
+    suggest_recipients,
 )
-from app.itunes import search_songs
+from app.itunes import search_songs_paginated
 from app.security import (
     is_allowed_audio_preview_url,
     now_utc_naive,
@@ -37,7 +37,7 @@ main_bp = Blueprint("main", __name__)
 
 @main_bp.route("/")
 def index():
-    """Beranda berisi pesan terbaru, pencarian penerima, dan filter kategori."""
+    """Beranda berisi pesan terbaru, pencarian penerima (autocomplete), dan filter kategori."""
     search = (request.args.get("q") or "").strip()[:80]
     category = " ".join((request.args.get("kategori") or "").split()).lower()[:Config.MAX_CATEGORY_LENGTH]
 
@@ -49,38 +49,34 @@ def index():
         search=search,
         active_category=category,
         categories=categories,
-        initial_message=None,
     )
 
 
 @main_bp.route("/p/<string:public_id>")
 def view_message(public_id: str):
-    """Tautan unik untuk membuka detail satu pesan secara langsung."""
+    """Halaman khusus untuk membuka detail satu pesan secara langsung (bukan popup)."""
     message = get_public_message_by_public_id(public_id)
     if not message:
         abort(404)
 
-    categories = list_public_categories()
-    messages = list_public_messages()
+    share_url = url_for("main.view_message", public_id=message["public_id"], _external=True)
     return render_template(
-        "index.html",
-        messages=messages,
-        search="",
-        active_category="",
-        categories=categories,
-        initial_message=message,
+        "message_detail.html",
+        message=message,
+        share_url=share_url,
     )
 
 
 @main_bp.route("/kirim", methods=["GET", "POST"])
 def send_message():
-    """Halaman kirim pesan anonim dengan pilihan lagu dan opsi jadwal buka (WITA)."""
+    """Halaman kirim pesan anonim dengan field fleksibel, kategori list + custom, dan pencarian lagu."""
     min_wita = (now_wita() + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M")
+    categories = list_public_categories()
 
     if request.method == "GET":
         return render_template(
             "send.html",
-            categories=CATEGORY_META,
+            categories=categories,
             min_wita=min_wita,
             form_data={},
         )
@@ -123,23 +119,29 @@ def send_message():
     }
 
     errors: list[str] = []
-    if not recipient_name:
-        errors.append("Nama penerima wajib diisi.")
-    elif len(recipient_name) > Config.MAX_RECIPIENT_LENGTH:
+
+    # Aturan fleksibel: semua field opsional, kecuali:
+    # - minimal salah satu dari nama penerima atau isi pesan harus diisi
+    # - jika nama penerima kosong, isi pesan WAJIB diisi (tidak boleh hanya lagu/kategori)
+    if not recipient_name and not content:
+        if song_title or song_artist:
+            errors.append("Jika nama penerima kosong, isi pesan wajib diisi (tidak boleh hanya musik).")
+        else:
+            errors.append("Isi minimal nama penerima atau isi pesan.")
+
+    if len(recipient_name) > Config.MAX_RECIPIENT_LENGTH:
         errors.append(f"Nama penerima maksimal {Config.MAX_RECIPIENT_LENGTH} karakter.")
 
-    if not content:
-        errors.append("Isi pesan wajib diisi.")
-    elif len(content) > Config.MAX_MESSAGE_LENGTH:
+    if len(content) > Config.MAX_MESSAGE_LENGTH:
         errors.append(f"Isi pesan maksimal {Config.MAX_MESSAGE_LENGTH} karakter.")
 
-    if not final_category or len(final_category) < 2:
-        errors.append("Pilih kategori atau tulis kategori custom minimal 2 karakter.")
-    elif len(final_category) > Config.MAX_CATEGORY_LENGTH:
+    if selected_category == "__custom__" and final_category:
+        if len(final_category) < 2:
+            errors.append("Kategori custom minimal 2 karakter.")
+        elif len(final_category) > Config.MAX_CATEGORY_LENGTH:
+            errors.append(f"Nama kategori maksimal {Config.MAX_CATEGORY_LENGTH} karakter.")
+    elif final_category and len(final_category) > Config.MAX_CATEGORY_LENGTH:
         errors.append(f"Nama kategori maksimal {Config.MAX_CATEGORY_LENGTH} karakter.")
-
-    if not song_title or not song_artist:
-        errors.append("Pilih satu lagu terlebih dahulu melalui kolom pencarian.")
 
     unlock_at_utc = None
     if enable_capsule:
@@ -159,12 +161,21 @@ def send_message():
         return (
             render_template(
                 "send.html",
-                categories=CATEGORY_META,
+                categories=categories,
                 min_wita=min_wita,
                 form_data=form_data,
             ),
             400,
         )
+
+    # Jika pengguna hanya memilih judul atau artis tanpa pasangan lengkap, kosongkan
+    if not (song_title and song_artist):
+        song_track_id = ""
+        song_title = ""
+        song_artist = ""
+        song_artwork = ""
+        song_preview_url = ""
+        song_apple_url = ""
 
     create_message(
         recipient_name=recipient_name,
@@ -192,34 +203,62 @@ def send_message():
 
 @main_bp.route("/api/songs/search")
 def api_search_songs():
-    """Proxy pencarian lagu ke iTunes Search API dari backend."""
+    """Proxy pencarian lagu (Deezer utama + fallback iTunes) dengan pagination."""
     query = (request.args.get("q") or "").strip()
     if len(query) < 2:
-        return jsonify({"results": []})
+        return jsonify({"results": [], "page": 1, "limit": 10, "total": 0, "hasMore": False})
 
     try:
-        results = search_songs(query)
-        return jsonify({"results": results})
+        page = int(request.args.get("page") or 1)
+    except ValueError:
+        page = 1
+
+    try:
+        limit = int(request.args.get("limit") or 10)
+    except ValueError:
+        limit = 10
+
+    source = (request.args.get("source") or "auto").strip().lower()
+
+    try:
+        payload = search_songs_paginated(query, page=page, limit=limit, source=source)
+        return jsonify(payload)
     except requests.RequestException:
         return (
             jsonify(
                 {
                     "results": [],
-                    "error": "Gagal terhubung ke layanan pencarian lagu iTunes. Coba lagi sebentar.",
+                    "page": page,
+                    "limit": limit,
+                    "total": 0,
+                    "hasMore": False,
+                    "error": "Gagal terhubung ke layanan pencarian lagu. Coba lagi sebentar.",
                 }
             ),
             502,
         )
 
 
+@main_bp.route("/api/recipients/suggest")
+def api_suggest_recipients():
+    """Autocomplete nama penerima untuk kolom pencarian beranda."""
+    query = (request.args.get("q") or "").strip()[:80]
+    try:
+        limit = int(request.args.get("limit") or 8)
+    except ValueError:
+        limit = 8
+    suggestions = suggest_recipients(query=query, limit=limit)
+    return jsonify({"suggestions": suggestions})
+
+
 @main_bp.route("/api/audio-proxy")
 def api_audio_proxy():
-    """Proxy stream audio preview iTunes same-origin agar Web Audio API bisa membaca beat."""
+    """Proxy stream audio preview same-origin (Deezer/iTunes) agar Web Audio API bisa membaca beat & boost volume."""
     target_url = (request.args.get("url") or "").strip()
     if not is_allowed_audio_preview_url(target_url):
         return jsonify({"error": "URL audio tidak diizinkan."}), 400
 
-    upstream_headers = {"User-Agent": "0000hz-audio-proxy/1.0"}
+    upstream_headers = {"User-Agent": "0000hz-audio-proxy/1.1"}
     range_header = request.headers.get("Range")
     if range_header:
         upstream_headers["Range"] = range_header
@@ -254,7 +293,7 @@ def api_audio_proxy():
         if key in upstream.headers:
             resp_headers[key] = upstream.headers[key]
 
-    content_type = upstream.headers.get("Content-Type", "audio/mp4")
+    content_type = upstream.headers.get("Content-Type", "audio/mpeg")
     return Response(
         stream_with_context(generate()),
         status=upstream.status_code,

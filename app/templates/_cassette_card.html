@@ -1,9 +1,7 @@
-<article class="cassette-card reveal-item {% if msg.is_locked %}is-locked{% endif %} cat-{{ msg.category | replace(' ', '-') }}"
+<article class="cassette-card reveal-item {% if msg.is_locked %}is-locked{% endif %} {% if msg.category %}cat-{{ msg.category | replace(' ', '-') }}{% endif %}"
          data-message-id="{{ msg.public_id }}"
-         {% if msg.is_locked %}data-unlock-iso="{{ msg.unlock_at_iso }}"{% endif %}
-         role="button"
-         tabindex="0"
-         aria-label="Lihat detail pesan untuk {{ msg.recipient_name }}">
+         data-detail-url="{{ url_for('main.view_message', public_id=msg.public_id) }}"
+         {% if msg.is_locked %}data-unlock-iso="{{ msg.unlock_at_iso }}"{% endif %}>
 
     <div class="card-spotlight" aria-hidden="true"></div>
 
@@ -14,55 +12,59 @@
             {% if msg.is_capsule %}
                 <span class="capsule-tag">{% if msg.is_locked %}TERJADWAL{% else %}TERBUKA{% endif %}</span>
             {% endif %}
-            <span class="category-stamp">{{ msg.category_label }}</span>
+            {% if msg.category_label %}
+                <span class="category-stamp">{{ msg.category_label }}</span>
+            {% endif %}
         </div>
     </div>
 
     <!-- Baris penerima + gulungan kaset minimalis -->
-    <div class="cassette-deck-strip">
-        <div class="recipient-block">
-            <span class="label-prefix mono-text">UNTUK</span>
-            <h2 class="recipient-name">{{ msg.recipient_name }}</h2>
-        </div>
-
-        <div class="mini-reels" aria-hidden="true">
-            <span class="cassette-reel"><span class="reel-hub"></span></span>
-            <span class="tape-span"></span>
-            <span class="cassette-reel"><span class="reel-hub"></span></span>
-        </div>
-    </div>
-
-    {% if msg.is_locked %}
-        <!-- Isi & lagu TIDAK dikirim ke browser selama pesan terjadwal masih terkunci -->
-        <div class="capsule-locked-body">
-            <div class="locked-meta">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="4" y="11" width="16" height="10" rx="2"></rect>
-                    <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
-                </svg>
-                <span class="locked-heading">Pesan Terjadwal</span>
+    <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}" class="card-main-link">
+        <div class="cassette-deck-strip">
+            <div class="recipient-block">
+                <span class="label-prefix mono-text">UNTUK</span>
+                <h2 class="recipient-name">{{ msg.recipient_name if msg.recipient_name else "Tanpa Nama" }}</h2>
             </div>
-            <p class="locked-date mono-text"
-               data-local-time="{{ msg.unlock_at_iso }}"
-               data-time-prefix="DIBUKA ">DIBUKA {{ msg.unlock_at_display }}</p>
 
-            <div class="countdown-row mono-text" data-countdown="{{ msg.unlock_at_iso }}" aria-live="off">
-                <div class="cd-unit"><span class="cd-val" data-cd="days">--</span><span class="cd-lbl">Hari</span></div>
-                <span class="cd-sep">:</span>
-                <div class="cd-unit"><span class="cd-val" data-cd="hours">--</span><span class="cd-lbl">Jam</span></div>
-                <span class="cd-sep">:</span>
-                <div class="cd-unit"><span class="cd-val" data-cd="minutes">--</span><span class="cd-lbl">Mnt</span></div>
-                <span class="cd-sep">:</span>
-                <div class="cd-unit"><span class="cd-val" data-cd="seconds">--</span><span class="cd-lbl">Dtk</span></div>
+            <div class="mini-reels" aria-hidden="true">
+                <span class="cassette-reel"><span class="reel-hub"></span></span>
+                <span class="tape-span"></span>
+                <span class="cassette-reel"><span class="reel-hub"></span></span>
             </div>
         </div>
-    {% else %}
-        <!-- Ringkasan isi pesan (clamped agar beranda rapi & tidak ribet) -->
-        <div class="cassette-message">
-            <p class="message-text message-text-clamped">{{ msg.content }}</p>
-        </div>
 
-        <!-- Baris lagu ringkas (tautan streaming dipindah ke tampilan detail) -->
+        {% if msg.is_locked %}
+            <div class="capsule-locked-body">
+                <div class="locked-meta">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                    </svg>
+                    <span class="locked-heading">Pesan Terjadwal</span>
+                </div>
+                <p class="locked-date mono-text"
+                   data-local-time="{{ msg.unlock_at_iso }}"
+                   data-time-prefix="DIBUKA ">DIBUKA {{ msg.unlock_at_display }}</p>
+
+                <div class="countdown-row mono-text" data-countdown="{{ msg.unlock_at_iso }}" aria-live="off">
+                    <div class="cd-unit"><span class="cd-val" data-cd="days">--</span><span class="cd-lbl">Hari</span></div>
+                    <span class="cd-sep">:</span>
+                    <div class="cd-unit"><span class="cd-val" data-cd="hours">--</span><span class="cd-lbl">Jam</span></div>
+                    <span class="cd-sep">:</span>
+                    <div class="cd-unit"><span class="cd-val" data-cd="minutes">--</span><span class="cd-lbl">Mnt</span></div>
+                    <span class="cd-sep">:</span>
+                    <div class="cd-unit"><span class="cd-val" data-cd="seconds">--</span><span class="cd-lbl">Dtk</span></div>
+                </div>
+            </div>
+        {% elif msg.content %}
+            <div class="cassette-message">
+                <p class="message-text message-text-clamped">{{ msg.content }}</p>
+            </div>
+        {% endif %}
+    </a>
+
+    {% if not msg.is_locked and msg.has_song %}
+        <!-- Baris lagu ringkas -->
         <div class="song-strip song-strip-compact">
             <div class="song-main">
                 {% if msg.song_artwork %}
@@ -92,7 +94,9 @@
                             data-song-title="{{ msg.song_title }}"
                             aria-label="Putar atau jeda preview {{ msg.song_title }}"
                             title="Putar / Jeda preview 30 detik">
-                        <span class="preview-icon" aria-hidden="true">▶</span>
+                        <span class="preview-icon" aria-hidden="true">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                        </span>
                         <span class="preview-label">30 dtk</span>
                     </button>
                 {% endif %}
@@ -111,8 +115,9 @@
 
     <div class="cassette-foot mono-text">
         <span data-local-time="{{ msg.created_at_iso }}">{{ msg.created_at_display }}</span>
-        <span class="card-detail-cue">Detail <span class="cue-arrow" aria-hidden="true">→</span></span>
+        <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}" class="card-detail-cue">
+            <span>Buka</span>
+            <svg class="cue-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+        </a>
     </div>
-
-    <script type="application/json" class="card-payload">{{ msg | tojson }}</script>
 </article>

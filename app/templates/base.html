@@ -1,11 +1,28 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark" data-fx-mode="ambient" data-wave-style="hair">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ app_name }} — {{ app_tagline }}{% endblock %}</title>
     <meta name="description" content="00.00 Hz — arsip pesan anonim dengan lagu pilihan dan opsi jadwal buka.">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23050505'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23ffffff' stroke-opacity='0.35' stroke-width='1.5'/%3E%3C/svg%3E">
+    <link rel="icon" id="dynamic-favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c0c0e'/%3E%3Cpath d='M5 18c4-9 7-9 11 0s7 9 11 0' fill='none' stroke='%23f5f5f7' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem("hz_theme") || "dark";
+                var fx = localStorage.getItem("hz_fx_mode") || "ambient";
+                var ws = localStorage.getItem("hz_wave_style") || "hair";
+                var root = document.documentElement;
+                root.setAttribute("data-theme", t === "light" ? "light" : "dark");
+                root.setAttribute("data-fx-mode", fx);
+                root.setAttribute("data-wave-style", ws);
+                var fav = document.getElementById("dynamic-favicon");
+                if (fav && t === "light") {
+                    fav.setAttribute("href", "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffffff' stroke='%23111113' stroke-opacity='0.14' stroke-width='1.5'/%3E%3Cpath d='M5 18c4-9 7-9 11 0s7 9 11 0' fill='none' stroke='%23111113' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+                }
+            } catch (_) {}
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;1,400&family=JetBrains+Mono:wght@300;400;500;700&family=Lora:ital,wght@0,400;0,500;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,11 +30,12 @@
     {% block extra_head %}{% endblock %}
 </head>
 <body>
-    <!-- Lapisan atmosfer monokrom hidup (ambient orbs + grain halus) -->
+    <!-- Lapisan atmosfer monokrom hidup (ambient orbs + pulse ring + grain halus) -->
     <div class="ambient-stage" aria-hidden="true">
         <div class="ambient-orb orb-1"></div>
         <div class="ambient-orb orb-2"></div>
         <div class="ambient-orb orb-3"></div>
+        <div class="ambient-pulse-ring"></div>
         <div class="ambient-spotlight" id="ambient-spotlight"></div>
         <div class="ambient-grain"></div>
     </div>
@@ -37,9 +55,78 @@
                    class="nav-link {% if request.endpoint == 'main.index' %}is-active{% endif %}">
                     Beranda
                 </a>
+
+                <button type="button"
+                        class="nav-icon-btn"
+                        id="theme-toggle-btn"
+                        aria-label="Ganti tema gelap atau terang"
+                        title="Ganti Tema">
+                    <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <line x1="12" y1="2" x2="12" y2="4"></line>
+                        <line x1="12" y1="20" x2="12" y2="22"></line>
+                        <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+                        <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+                        <line x1="2" y1="12" x2="4" y2="12"></line>
+                        <line x1="20" y1="12" x2="22" y2="12"></line>
+                        <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line>
+                        <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
+                    </svg>
+                    <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+
+                <div class="fx-menu-wrap">
+                    <button type="button"
+                            class="nav-icon-btn"
+                            id="fx-menu-toggle"
+                            aria-label="Pengaturan efek visual dan gaya gelombang"
+                            aria-expanded="false"
+                            aria-controls="fx-popover"
+                            title="Efek & Gelombang">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="4" y1="21" x2="4" y2="14"></line>
+                            <line x1="4" y1="10" x2="4" y2="3"></line>
+                            <line x1="12" y1="21" x2="12" y2="12"></line>
+                            <line x1="12" y1="8" x2="12" y2="3"></line>
+                            <line x1="20" y1="21" x2="20" y2="16"></line>
+                            <line x1="20" y1="12" x2="20" y2="3"></line>
+                            <line x1="1" y1="14" x2="7" y2="14"></line>
+                            <line x1="9" y1="8" x2="15" y2="8"></line>
+                            <line x1="17" y1="16" x2="23" y2="16"></line>
+                        </svg>
+                    </button>
+
+                    <div class="fx-popover is-hidden" id="fx-popover" role="dialog" aria-label="Pengaturan efek visual">
+                        <div class="fx-group">
+                            <span class="fx-label mono-text">EFEK WEBSITE (MUSIK)</span>
+                            <div class="fx-options" role="radiogroup" aria-label="Pilih efek website">
+                                <button type="button" class="fx-chip" data-set-fx="ambient">Ambient</button>
+                                <button type="button" class="fx-chip" data-set-fx="pulse">Pulse</button>
+                                <button type="button" class="fx-chip" data-set-fx="vivid">Vivid</button>
+                                <button type="button" class="fx-chip" data-set-fx="subtle">Subtle</button>
+                            </div>
+                        </div>
+                        <div class="fx-group">
+                            <span class="fx-label mono-text">GAYA GELOMBANG</span>
+                            <div class="fx-options" role="radiogroup" aria-label="Pilih gaya gelombang">
+                                <button type="button" class="fx-chip" data-set-wave="hair">Silk Hair</button>
+                                <button type="button" class="fx-chip" data-set-wave="ribbon">Ribbon</button>
+                                <button type="button" class="fx-chip" data-set-wave="ripple">Ripple</button>
+                                <button type="button" class="fx-chip" data-set-wave="mist">Horizon</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <a href="{{ url_for('main.send_message') }}"
                    class="nav-cta {% if request.endpoint == 'main.send_message' %}is-active{% endif %}">
-                    + Tulis Pesan
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    <span class="nav-cta-label">Tulis Pesan</span>
                 </a>
             </nav>
         </div>
@@ -73,7 +160,9 @@
                     {% for cat, text in flashed %}
                         <div class="flash-item flash-{{ cat }}">
                             <span>{{ text }}</span>
-                            <button type="button" class="flash-close" aria-label="Tutup notifikasi" onclick="this.parentElement.remove()">×</button>
+                            <button type="button" class="flash-close" aria-label="Tutup notifikasi" onclick="this.parentElement.remove()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            </button>
                         </div>
                     {% endfor %}
                 </div>

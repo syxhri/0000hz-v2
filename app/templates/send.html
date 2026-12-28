@@ -7,7 +7,7 @@
     <p class="mono-text intro-kicker">PESAN BARU · ANONIM</p>
     <h1 class="page-title">Tulis Pesan</h1>
     <p class="page-subtitle">
-        Tulis pesan untuk seseorang dan sertakan satu lagu. Tanpa login, tanpa identitas pengirim.
+        Semua kolom bersifat opsional — isi minimal <strong>nama penerima</strong> atau <strong>isi pesan</strong>. Jika nama penerima kosong, isi pesan wajib diisi.
     </p>
 </section>
 
@@ -19,44 +19,30 @@
         <div class="section-head mono-text">01 / ISI PESAN</div>
 
         <div class="field-group">
-            <label for="recipient_name">Nama Penerima <span class="req">*</span></label>
+            <label for="recipient_name">Nama Penerima <span class="opt-tag mono-text">OPSIONAL</span></label>
             <input type="text"
                    id="recipient_name"
                    name="recipient_name"
                    value="{{ form_data.get('recipient_name', '') }}"
                    placeholder="Contoh: Nadia, Ayah, Teman Sekelas..."
-                   maxlength="80"
-                   required>
+                   maxlength="80">
         </div>
 
         <div class="field-group">
-            <span class="field-label">Kategori <span class="req">*</span></span>
-            <div class="category-radio-grid">
-                {% for key, meta in categories.items() %}
-                    <label class="cat-option">
-                        <input type="radio"
-                               name="category"
-                               value="{{ key }}"
-                               {% if form_data.get('category', 'rindu') == key %}checked{% endif %}
-                               required>
-                        <span class="cat-option-box">
-                            <span class="cat-code mono-text">{{ meta.code }}</span>
-                            <span class="cat-name">{{ meta.label }}</span>
-                        </span>
-                    </label>
-                {% endfor %}
-                <label class="cat-option">
-                    <input type="radio"
-                           name="category"
-                           value="__custom__"
-                           id="category-custom-radio"
-                           {% if form_data.get('category') == '__custom__' %}checked{% endif %}
-                           required>
-                    <span class="cat-option-box">
-                        <span class="cat-code mono-text">CH-++</span>
-                        <span class="cat-name">Custom</span>
-                    </span>
-                </label>
+            <label for="category-select">Kategori <span class="opt-tag mono-text">OPSIONAL</span></label>
+            <div class="select-shell select-shell-full">
+                <select id="category-select" name="category" class="form-select">
+                    <option value="">Tanpa kategori</option>
+                    {% for key, meta in categories.items() %}
+                        <option value="{{ key }}" {% if form_data.get('category', '') == key %}selected{% endif %}>
+                            {{ meta.code }} — {{ meta.label }}
+                        </option>
+                    {% endfor %}
+                    <option value="__custom__" {% if form_data.get('category') == '__custom__' %}selected{% endif %}>
+                        + Buat kategori baru (Custom)...
+                    </option>
+                </select>
+                <svg class="select-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </div>
 
             <div id="custom-category-wrap"
@@ -69,31 +55,30 @@
                            value="{{ form_data.get('custom_category', '') }}"
                            placeholder="Tulis kategori sendiri (mis. Nostalgia, Harapan)..."
                            maxlength="30">
-                    <p class="field-hint">Maksimal 30 karakter. Kategori custom akan otomatis muncul di filter beranda.</p>
+                    <p class="field-hint">Maksimal 30 karakter. Kategori custom akan diberi kode channel unik &amp; muncul di daftar.</p>
                 </div>
             </div>
         </div>
 
         <div class="field-group">
             <div class="label-row">
-                <label for="content">Isi Pesan <span class="req">*</span></label>
+                <label for="content">Isi Pesan <span class="opt-tag mono-text" id="content-req-label">OPSIONAL</span></label>
                 <span class="char-counter mono-text" id="char-counter">0 / 500</span>
             </div>
             <textarea id="content"
                       name="content"
                       rows="5"
                       maxlength="500"
-                      placeholder="Tulis pesanmu di sini..."
-                      required>{{ form_data.get('content', '') }}</textarea>
+                      placeholder="Tulis pesanmu di sini...">{{ form_data.get('content', '') }}</textarea>
         </div>
     </div>
 
     <!-- Bagian 2 -->
     <div class="form-section reveal-item">
-        <div class="section-head mono-text">02 / PILIH LAGU</div>
+        <div class="section-head mono-text">02 / PILIH LAGU (OPSIONAL)</div>
 
         <div class="field-group">
-            <label for="song-search-input">Cari Lagu <span class="req">*</span></label>
+            <label for="song-search-input">Cari Lagu <span class="opt-tag mono-text">OPSIONAL</span></label>
             <div class="search-line">
                 <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"></circle>
@@ -104,7 +89,7 @@
                        placeholder="Ketik judul lagu atau nama artis..."
                        autocomplete="off">
             </div>
-            <p class="field-hint">Pencarian otomatis lewat katalog iTunes dengan preview 30 detik.</p>
+            <p class="field-hint">Pencarian akurat lewat katalog Deezer (fallback iTunes) dengan pagination &amp; preview 30 detik yang lebih jernih.</p>
         </div>
 
         <input type="hidden" name="song_track_id" id="song_track_id" value="{{ form_data.get('song_track_id', '') }}">
@@ -118,7 +103,7 @@
              class="selected-song-box {% if not form_data.get('song_title') %}is-hidden{% endif %}">
             <div class="selected-song-top">
                 <span class="mono-text selected-badge">LAGU TERPILIH</span>
-                <button type="button" class="btn-text-muted" id="clear-song-btn">Ganti Lagu</button>
+                <button type="button" class="btn-text-muted" id="clear-song-btn">Hapus / Ganti</button>
             </div>
             <div class="selected-song-body">
                 <img id="selected-song-artwork"
@@ -134,6 +119,11 @@
 
         <div id="song-search-status" class="search-status mono-text" aria-live="polite"></div>
         <div id="song-results-list" class="song-results-list" role="listbox" aria-label="Hasil pencarian lagu"></div>
+        <div id="song-pagination" class="song-pagination is-hidden" aria-label="Navigasi halaman hasil lagu">
+            <button type="button" class="btn-ghost btn-sm mono-text" id="song-prev-btn">Sebelumnya</button>
+            <span class="mono-text song-page-label" id="song-page-label">Hal. 1</span>
+            <button type="button" class="btn-ghost btn-sm mono-text" id="song-next-btn">Berikutnya</button>
+        </div>
     </div>
 
     <!-- Bagian 3 -->
@@ -171,6 +161,8 @@
             </div>
         </div>
     </div>
+
+    <div id="form-inline-error" class="form-inline-error is-hidden" role="alert"></div>
 
     <div class="form-actions reveal-item">
         <a href="{{ url_for('main.index') }}" class="btn-ghost">Batal</a>

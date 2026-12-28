@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}{% if initial_message %}Untuk {{ initial_message.recipient_name }} — 00.00 Hz{% else %}00.00 Hz — {{ app_tagline }}{% endif %}{% endblock %}
+{% block title %}00.00 Hz — {{ app_tagline }}{% endblock %}
 
 {% block content %}
-<!-- Hero terbuka dengan kanvas gelombang frekuensi live -->
+<!-- Hero terbuka dengan kanvas gelombang sutra halus live -->
 <section class="hero-stage">
     <div class="hero-top-meta mono-text hero-stagger" style="--stagger: 0">
         <span class="on-air-indicator"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
-        <span>PESAN ANONIM · PUBLIK</span>
+        <span class="hero-meta-mid">PESAN ANONIM · PUBLIK</span>
         <span class="hero-clock" id="live-wita-clock">{{ current_wita_time }}</span>
     </div>
 
@@ -25,60 +25,66 @@
 
         <div class="hero-actions hero-stagger" style="--stagger: 3">
             <a href="{{ url_for('main.send_message') }}" class="btn-primary">
-                Tulis Pesan
+                <span>Tulis Pesan</span>
             </a>
             <a href="#daftar-pesan" class="btn-ghost mono-text">
-                Lihat Pesan ↓
+                <span>Lihat Pesan</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
             </a>
         </div>
     </div>
 
-    <!-- Kanvas Osiloskop Frekuensi Live Interaktif -->
+    <!-- Kanvas Gelombang Sutra Live Interaktif -->
     <div class="wave-visualizer hero-stagger" style="--stagger: 4" aria-hidden="true">
         <canvas id="hz-canvas" class="hz-canvas"></canvas>
         <div class="wave-caption mono-text">
             <span>00.00 HZ</span>
             <span id="wave-state-label">IDLE · MENUNGGU AUDIO</span>
-            <span id="wave-audio-state">AUDIO</span>
+            <span id="wave-audio-state">SILK</span>
         </div>
     </div>
 </section>
 
-<!-- Baris Pencarian & Filter Kategori -->
+<!-- Baris Pencarian (Autocomplete) & Filter Kategori Ringkas (Dropdown) -->
 <section class="tuner-strip reveal-item" id="daftar-pesan" aria-label="Pencarian dan filter pesan">
-    <form method="get" action="{{ url_for('main.index') }}" class="search-form" id="search-recipient-form">
-        <label for="search-recipient-input" class="sr-only">Cari nama penerima</label>
-        <div class="search-line">
-            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input type="search"
-                   id="search-recipient-input"
-                   name="q"
-                   value="{{ search }}"
-                   placeholder="Cari nama penerima..."
-                   maxlength="80"
-                   autocomplete="off">
-            {% if active_category %}
-                <input type="hidden" name="kategori" value="{{ active_category }}">
-            {% endif %}
-            <button type="submit" class="btn-search mono-text">CARI</button>
+    <form method="get" action="{{ url_for('main.index') }}" class="filter-bar" id="search-recipient-form">
+        <div class="search-autocomplete-wrap">
+            <label for="search-recipient-input" class="sr-only">Cari nama penerima</label>
+            <div class="search-line">
+                <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search"
+                       id="search-recipient-input"
+                       name="q"
+                       value="{{ search }}"
+                       placeholder="Cari nama penerima..."
+                       maxlength="80"
+                       autocomplete="off"
+                       aria-autocomplete="list"
+                       aria-expanded="false"
+                       aria-controls="recipient-suggest-list">
+                <button type="submit" class="btn-search mono-text">CARI</button>
+            </div>
+            <ul class="autocomplete-list is-hidden" id="recipient-suggest-list" role="listbox" aria-label="Saran nama penerima"></ul>
+        </div>
+
+        <div class="category-select-wrap">
+            <label for="category-filter-select" class="sr-only">Filter kategori</label>
+            <div class="select-shell">
+                <select id="category-filter-select" name="kategori" class="category-select mono-text">
+                    <option value="">Semua Kategori</option>
+                    {% for key, meta in categories.items() %}
+                        <option value="{{ key }}" {% if active_category == key %}selected{% endif %}>
+                            {{ meta.code }} · {{ meta.label }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </div>
         </div>
     </form>
-
-    <div class="category-filters" role="navigation" aria-label="Filter kategori pesan">
-        <a href="{{ url_for('main.index', q=search if search else None) }}"
-           class="filter-tab {% if not active_category %}is-active{% endif %}">
-            Semua
-        </a>
-        {% for key, meta in categories.items() %}
-            <a href="{{ url_for('main.index', kategori=key, q=search if search else None) }}"
-               class="filter-tab {% if active_category == key %}is-active{% endif %}">
-                {{ meta.label }}
-            </a>
-        {% endfor %}
-    </div>
 </section>
 
 <!-- Daftar Kartu Pesan -->
@@ -115,112 +121,4 @@
         </div>
     {% endif %}
 </section>
-{% endblock %}
-
-{% block modals %}
-<!-- Modal Detail Pesan -->
-<div class="detail-modal" id="message-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-recipient-name" aria-hidden="true">
-    <div class="detail-backdrop" data-close-modal="true"></div>
-    <div class="detail-dialog" id="detail-dialog">
-        <div class="detail-head mono-text">
-            <div class="detail-head-meta">
-                <span id="detail-code">#000 · CH-00</span>
-                <span class="capsule-tag is-hidden" id="detail-capsule-tag">TERJADWAL</span>
-                <span class="category-stamp" id="detail-category-stamp">KATEGORI</span>
-            </div>
-            <button type="button" class="detail-close-btn" id="detail-close-btn" aria-label="Tutup detail pesan">
-                <span class="mono-text detail-esc-hint">ESC</span>
-                <span aria-hidden="true">×</span>
-            </button>
-        </div>
-
-        <div class="detail-deck-strip">
-            <div class="recipient-block">
-                <span class="label-prefix mono-text">UNTUK</span>
-                <h2 class="detail-recipient" id="detail-recipient-name"></h2>
-            </div>
-
-            <div class="detail-reels" id="detail-reels" aria-hidden="true">
-                <span class="cassette-reel cassette-reel-lg"><span class="reel-hub"></span></span>
-                <span class="tape-span tape-span-lg"></span>
-                <span class="cassette-reel cassette-reel-lg"><span class="reel-hub"></span></span>
-            </div>
-        </div>
-
-        <!-- Konten saat pesan terbuka -->
-        <div class="detail-unlocked-wrap" id="detail-unlocked-wrap">
-            <div class="detail-message-wrap">
-                <p class="detail-message-text" id="detail-message-text"></p>
-            </div>
-
-            <div class="detail-player" id="detail-player">
-                <div class="detail-song-top">
-                    <div class="detail-cover-wrap" id="detail-cover-wrap">
-                        <img src="" alt="" class="detail-song-cover is-hidden" id="detail-song-cover">
-                        <div class="detail-song-cover song-cover-fallback" id="detail-song-fallback" aria-hidden="true">
-                            <span class="vinyl-dot"></span>
-                        </div>
-                    </div>
-
-                    <div class="detail-song-meta">
-                        <p class="detail-song-title" id="detail-song-title"></p>
-                        <p class="detail-song-artist" id="detail-song-artist"></p>
-                        <div class="detail-wave-mini" aria-hidden="true">
-                            <span></span><span></span><span></span><span></span><span></span><span></span>
-                        </div>
-                    </div>
-
-                    <button type="button" class="preview-btn preview-btn-lg mono-text is-hidden" id="detail-preview-btn">
-                        <span class="preview-icon" aria-hidden="true">▶</span>
-                        <span class="preview-label">Putar</span>
-                    </button>
-                </div>
-
-                <div class="detail-scrubber is-hidden" id="detail-scrubber">
-                    <div class="preview-progress-track preview-progress-seekable" id="detail-progress-track" role="slider" aria-label="Posisi audio" tabindex="0">
-                        <div class="preview-progress-bar" id="detail-progress-bar"></div>
-                    </div>
-                    <div class="detail-time-row mono-text">
-                        <span id="detail-time-current">0:00</span>
-                        <span id="detail-time-total">0:30</span>
-                    </div>
-                </div>
-
-                <div class="detail-music-links" id="detail-music-links"></div>
-            </div>
-        </div>
-
-        <!-- Konten saat pesan terjadwal masih terkunci -->
-        <div class="detail-locked-wrap is-hidden" id="detail-locked-wrap">
-            <div class="locked-meta">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="4" y="11" width="16" height="10" rx="2"></rect>
-                    <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
-                </svg>
-                <span class="locked-heading">Pesan ini masih terjadwal</span>
-            </div>
-            <p class="locked-date mono-text" id="detail-locked-date"></p>
-            <div class="countdown-row countdown-row-lg mono-text" id="detail-countdown-row">
-                <div class="cd-unit"><span class="cd-val" data-cd="days">--</span><span class="cd-lbl">Hari</span></div>
-                <span class="cd-sep">:</span>
-                <div class="cd-unit"><span class="cd-val" data-cd="hours">--</span><span class="cd-lbl">Jam</span></div>
-                <span class="cd-sep">:</span>
-                <div class="cd-unit"><span class="cd-val" data-cd="minutes">--</span><span class="cd-lbl">Mnt</span></div>
-                <span class="cd-sep">:</span>
-                <div class="cd-unit"><span class="cd-val" data-cd="seconds">--</span><span class="cd-lbl">Dtk</span></div>
-            </div>
-            <p class="detail-locked-note">Isi pesan dan lagunya akan muncul otomatis begitu hitung mundur selesai.</p>
-        </div>
-
-        <div class="detail-foot mono-text">
-            <span id="detail-created-at"></span>
-            <button type="button" class="btn-copy-link mono-text" id="detail-copy-link-btn">
-                Salin Tautan
-            </button>
-        </div>
-    </div>
-</div>
-{% if initial_message %}
-    <script type="application/json" id="initial-message-payload">{{ initial_message | tojson }}</script>
-{% endif %}
 {% endblock %}

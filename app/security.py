@@ -13,7 +13,7 @@ WITA = ZoneInfo("Asia/Makassar")
 UTC = ZoneInfo("UTC")
 PUBLIC_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 ALLOWED_AUDIO_HOSTS = ("audio-ssl.itunes.apple.com",)
-ALLOWED_AUDIO_SUFFIXES = (".mzstatic.com",)
+ALLOWED_AUDIO_SUFFIXES = (".mzstatic.com", ".dzcdn.net", ".deezer.com")
 
 BULAN_ID = (
     "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
