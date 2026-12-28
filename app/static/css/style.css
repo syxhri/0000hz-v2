@@ -4819,8 +4819,8 @@ html[data-theme="light"] .marquee-mini-text {
 }
 
 .card-secret-wrap.is-concealed .card-secret-content {
-    filter: blur(11px);
-    opacity: 0.25;
+    filter: blur(7px);
+    opacity: 0.42;
     pointer-events: none;
     user-select: none;
 }
@@ -4844,8 +4844,8 @@ html[data-theme="light"] .marquee-mini-text {
 }
 
 .marquee-mini-secret.is-concealed .marquee-mini-text {
-    filter: blur(6px);
-    opacity: 0.35;
+    filter: blur(4px);
+    opacity: 0.5;
     user-select: none;
 }
 
@@ -4930,6 +4930,11 @@ html[data-theme="light"] .marquee-mini-text {
     display: flex;
     flex-direction: column;
     gap: 1.1rem;
+}
+
+.detail-reply-section {
+    border-color: var(--line-strong);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
 }
 
 .inbox-warning {

@@ -308,6 +308,7 @@
     let customRatioW = 2;
     let customRatioH = 3;
     let storyBgMode = false; // Saat true, canvas luar tetap 9:16 (1080x1920) & card mengikuti rasio
+    let transparentBgMode = false; // Saat true, background luar transparan (alpha)
     let cardThemeMode = "auto"; // "auto" | "dark" | "light"
     let cardAlign = "left"; // "left" | "center"
     const exportElements = {
@@ -800,20 +801,24 @@
         const borderInner = "rgba(" + fgRgb + ", 0.12)";
         const waveRgb = fgRgb;
 
-        // Background canvas penuh
-        const bgGrad = ctx.createLinearGradient(0, 0, width, height);
-        bgGrad.addColorStop(0, bgTop);
-        bgGrad.addColorStop(1, bgBot);
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, width, height);
-
-        // Glow atmosfer di background luar saat mode Story BG 9:16
-        if (useStoryBg && fxMode !== "off") {
-            const og = ctx.createRadialGradient(width * 0.5, height * 0.5, 40, width * 0.5, height * 0.5, 760);
-            og.addColorStop(0, "rgba(" + fgRgb + ", 0.12)");
-            og.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = og;
+        // Background canvas penuh (skip bila mode Tanpa Background / transparan aktif)
+        if (transparentBgMode) {
+            ctx.clearRect(0, 0, width, height);
+        } else {
+            const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+            bgGrad.addColorStop(0, bgTop);
+            bgGrad.addColorStop(1, bgBot);
+            ctx.fillStyle = bgGrad;
             ctx.fillRect(0, 0, width, height);
+
+            // Glow atmosfer di background luar saat mode Story BG 9:16
+            if (useStoryBg && fxMode !== "off") {
+                const og = ctx.createRadialGradient(width * 0.5, height * 0.5, 40, width * 0.5, height * 0.5, 760);
+                og.addColorStop(0, "rgba(" + fgRgb + ", 0.12)");
+                og.addColorStop(1, "rgba(0,0,0,0)");
+                ctx.fillStyle = og;
+                ctx.fillRect(0, 0, width, height);
+            }
         }
 
         // Kartu utama tanpa outline kasar
@@ -1302,6 +1307,7 @@
     const customRatioWInput = document.getElementById("custom-ratio-w");
     const customRatioHInput = document.getElementById("custom-ratio-h");
     const storyBgBtn = document.getElementById("story-bg-toggle-btn");
+    const transparentBgBtn = document.getElementById("transparent-bg-toggle-btn");
     const storyBgRow = document.getElementById("story-bg-toggle-row");
     const resetSandboxBtn = document.getElementById("reset-export-sandbox-btn");
 
@@ -1328,8 +1334,8 @@
     }
 
     function syncStoryBgRow() {
-        if (!storyBgRow) return;
-        storyBgRow.classList.toggle("is-hidden", currentRatio === "9:16");
+        if (!storyBgBtn) return;
+        storyBgBtn.classList.toggle("is-hidden", currentRatio === "9:16");
     }
 
     function bindColorPair(pickerEl, hexEl, key) {
@@ -1363,6 +1369,15 @@
         storyBgBtn.addEventListener("click", function () {
             storyBgMode = !storyBgMode;
             storyBgBtn.classList.toggle("is-active", storyBgMode);
+            pushHistory();
+            renderMessagePng().catch(function () {});
+        });
+    }
+
+    if (transparentBgBtn) {
+        transparentBgBtn.addEventListener("click", function () {
+            transparentBgMode = !transparentBgMode;
+            transparentBgBtn.classList.toggle("is-active", transparentBgMode);
             pushHistory();
             renderMessagePng().catch(function () {});
         });
@@ -1810,7 +1825,13 @@
         lastVideoExt = picked.ext;
         const recorder = new MediaRecorder(
             combinedStream,
-            picked.mime ? { mimeType: picked.mime, videoBitsPerSecond: 2500000 } : undefined
+            picked.mime
+                ? {
+                    mimeType: picked.mime,
+                    videoBitsPerSecond: 2500000,
+                    audioBitsPerSecond: 128000,
+                }
+                : undefined
         );
         activeRecorder = recorder;
 
@@ -1820,6 +1841,8 @@
         };
 
         let animRunning = true;
+        let frameTimer = null;
+        let safetyTimer = null;
         const light = cardThemeMode === "auto" ? isLightTheme() : cardThemeMode === "light";
         const barColor = isValidHex(sandbox.textHex)
             ? sandbox.textHex
@@ -1828,9 +1851,26 @@
         function finishRecording() {
             if (!animRunning) return;
             animRunning = false;
+            if (frameTimer) {
+                window.clearInterval(frameTimer);
+                frameTimer = null;
+            }
+            if (safetyTimer) {
+                window.clearTimeout(safetyTimer);
+                safetyTimer = null;
+            }
             try { recAudio.pause(); } catch (_) {}
-            if (recorder.state !== "inactive") {
-                try { recorder.stop(); } catch (_) {}
+            if (recorder.state === "recording") {
+                try {
+                    recorder.requestData();
+                    window.setTimeout(function () {
+                        if (recorder.state !== "inactive") {
+                            try { recorder.stop(); } catch (_) {}
+                        }
+                    }, 120);
+                } catch (_) {
+                    try { recorder.stop(); } catch (_) {}
+                }
             }
             if (stopVideoBtn) stopVideoBtn.classList.add("is-hidden");
         }
@@ -1838,6 +1878,14 @@
 
         recorder.onstop = function () {
             animRunning = false;
+            if (frameTimer) {
+                window.clearInterval(frameTimer);
+                frameTimer = null;
+            }
+            if (safetyTimer) {
+                window.clearTimeout(safetyTimer);
+                safetyTimer = null;
+            }
             try { actx.close(); } catch (_) {}
             const blob = new Blob(chunks, { type: picked.mime || "video/webm" });
             lastVideoBlob = blob;
@@ -1893,17 +1941,18 @@
             if (videoStatusEl) {
                 videoStatusEl.textContent = "Merekam video bersuara... " + Math.round(pct) + "%";
             }
-
-            window.requestAnimationFrame(drawFrame);
         }
 
         recAudio.addEventListener("ended", finishRecording, { once: true });
 
         try {
             if (actx.state === "suspended") await actx.resume();
-            recorder.start(200);
-            await recAudio.play();
             drawFrame();
+            // Timeslice 1000ms + fixed 30fps interval agar durasi & frame rate konsisten di galeri/aplikasi lain
+            recorder.start(1000);
+            await recAudio.play();
+            frameTimer = window.setInterval(drawFrame, Math.round(1000 / 30));
+            safetyTimer = window.setTimeout(finishRecording, 32000);
         } catch (_) {
             finishRecording();
             if (videoStatusEl) videoStatusEl.textContent = "Gagal memutar audio untuk rekaman video.";

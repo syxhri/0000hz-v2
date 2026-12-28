@@ -228,6 +228,15 @@
                 <span>Export PNG</span>
             </button>
 
+            {% if not message.is_locked and message.allow_replies %}
+                <a href="#bagian-balasan" class="btn-ghost btn-sm">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>Balas Pesan</span>
+                </a>
+            {% endif %}
+
             {% if not message.is_locked and message.has_song and message.song_preview_url %}
                 <button type="button" class="btn-ghost btn-sm" id="export-video-btn">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -283,6 +292,7 @@
                     <span class="mono-text export-ratio-label">CANVAS</span>
                     <div class="export-ratio-chips">
                         <button type="button" class="export-toggle-chip" id="story-bg-toggle-btn">Background 9:16</button>
+                        <button type="button" class="export-toggle-chip" id="transparent-bg-toggle-btn">Tanpa Background</button>
                     </div>
                 </div>
 
