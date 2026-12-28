@@ -48,6 +48,23 @@
                     <h2 class="admin-recipient">Untuk: {{ msg.recipient_name }}</h2>
                     <p class="admin-content">{{ msg.content }}</p>
                     <p class="admin-song">Lagu: <strong>{{ msg.song_title }}</strong> — {{ msg.song_artist }}</p>
+
+                    {% if msg.sender_fingerprint or msg.sender_browser or msg.sender_ip %}
+                        <div class="admin-sender-meta mono-text" title="{{ msg.sender_user_agent }}">
+                            {% if msg.sender_fingerprint %}
+                                <span class="sender-pill">ID: {{ msg.sender_fingerprint }}</span>
+                            {% endif %}
+                            {% if msg.sender_browser %}
+                                <span>{{ msg.sender_browser }}</span>
+                            {% endif %}
+                            {% if msg.sender_ip %}
+                                <span>· IP {{ msg.sender_ip }}</span>
+                            {% endif %}
+                            {% if msg.sender_language %}
+                                <span>· {{ msg.sender_language }}</span>
+                            {% endif %}
+                        </div>
+                    {% endif %}
                 </div>
 
                 <div class="admin-row-actions">

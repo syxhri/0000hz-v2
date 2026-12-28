@@ -132,6 +132,23 @@ def _create_tables(cursor) -> None:
         "ALTER TABLE messages ADD COLUMN IF NOT EXISTS gif_title VARCHAR(255) NOT NULL DEFAULT ''"
     )
 
+    # Kolom metadata pengirim (KHUSUS ADMIN — tidak pernah dikirim ke endpoint publik)
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS sender_ip VARCHAR(64) NOT NULL DEFAULT ''"
+    )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS sender_user_agent VARCHAR(500) NOT NULL DEFAULT ''"
+    )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS sender_browser VARCHAR(120) NOT NULL DEFAULT ''"
+    )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS sender_language VARCHAR(80) NOT NULL DEFAULT ''"
+    )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS sender_fingerprint VARCHAR(64) NOT NULL DEFAULT ''"
+    )
+
     # Backfill public_id bagi pesan lama yang belum memilikinya
     cursor.execute("SELECT id FROM messages WHERE public_id IS NULL OR public_id = ''")
     missing_rows = cursor.fetchall()
@@ -606,6 +623,11 @@ def create_message(
     song_apple_url: str,
     gif_url: str = "",
     gif_title: str = "",
+    sender_ip: str = "",
+    sender_user_agent: str = "",
+    sender_browser: str = "",
+    sender_language: str = "",
+    sender_fingerprint: str = "",
     unlock_at,
 ) -> str:
     """Menyimpan pesan baru ke PostgreSQL/Supabase dengan public_id unik."""
@@ -622,8 +644,10 @@ def create_message(
                             song_track_id, song_title, song_artist,
                             song_artwork, song_preview_url, song_apple_url,
                             gif_url, gif_title,
+                            sender_ip, sender_user_agent, sender_browser,
+                            sender_language, sender_fingerprint,
                             unlock_at, created_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             public_id,
@@ -638,6 +662,11 @@ def create_message(
                             sanitize_http_url(song_apple_url),
                             sanitize_http_url(gif_url),
                             (gif_title or "").strip()[:120],
+                            (sender_ip or "").strip()[:64],
+                            (sender_user_agent or "").strip()[:500],
+                            (sender_browser or "").strip()[:120],
+                            (sender_language or "").strip()[:80],
+                            (sender_fingerprint or "").strip()[:64],
                             unlock_at,
                             now_utc_naive(),
                         ),
@@ -661,7 +690,9 @@ def list_all_messages_for_admin() -> list[dict]:
                 """
                 SELECT id, recipient_name, content, category,
                        song_title, song_artist, unlock_at,
-                       is_hidden, created_at
+                       is_hidden, created_at,
+                       sender_ip, sender_user_agent, sender_browser,
+                       sender_language, sender_fingerprint
                 FROM messages
                 ORDER BY created_at DESC, id DESC
                 LIMIT 200
@@ -692,6 +723,11 @@ def list_all_messages_for_admin() -> list[dict]:
             "unlock_at_iso": to_utc_iso(unlock_at) if unlock_at else "",
             "created_at_display": format_wita_display(row.get("created_at")),
             "created_at_iso": to_utc_iso(row.get("created_at")),
+            "sender_ip": row.get("sender_ip") or "",
+            "sender_user_agent": row.get("sender_user_agent") or "",
+            "sender_browser": row.get("sender_browser") or "",
+            "sender_language": row.get("sender_language") or "",
+            "sender_fingerprint": row.get("sender_fingerprint") or "",
         })
     return items
 

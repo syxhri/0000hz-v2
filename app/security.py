@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 import hmac
+import hashlib
+import re
 import secrets
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
@@ -133,6 +135,76 @@ def verify_admin_password(candidate: str, expected: str) -> bool:
     if not expected or not candidate:
         return False
     return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
+
+
+def _parse_browser_os(ua: str) -> str:
+    """Mengubah User-Agent menjadi ringkasan Browser · OS yang mudah dibaca admin."""
+    text = (ua or "").strip()
+    if not text:
+        return "Tidak diketahui"
+
+    browser = "Browser lain"
+    if "Edg/" in text:
+        m = re.search(r"Edg/(\d+)", text)
+        browser = f"Edge {m.group(1)}" if m else "Edge"
+    elif "OPR/" in text or "Opera" in text:
+        m = re.search(r"OPR/(\d+)", text)
+        browser = f"Opera {m.group(1)}" if m else "Opera"
+    elif "Firefox/" in text:
+        m = re.search(r"Firefox/(\d+)", text)
+        browser = f"Firefox {m.group(1)}" if m else "Firefox"
+    elif "SamsungBrowser/" in text:
+        m = re.search(r"SamsungBrowser/(\d+)", text)
+        browser = f"Samsung {m.group(1)}" if m else "Samsung Browser"
+    elif "Chrome/" in text and "CriOS/" not in text:
+        m = re.search(r"Chrome/(\d+)", text)
+        browser = f"Chrome {m.group(1)}" if m else "Chrome"
+    elif "CriOS/" in text:
+        m = re.search(r"CriOS/(\d+)", text)
+        browser = f"Chrome iOS {m.group(1)}" if m else "Chrome iOS"
+    elif "Safari/" in text and "Chrome/" not in text:
+        m = re.search(r"Version/(\d+)", text)
+        browser = f"Safari {m.group(1)}" if m else "Safari"
+
+    os_name = "OS lain"
+    if "Windows NT" in text:
+        os_name = "Windows"
+    elif "iPhone" in text:
+        os_name = "iPhone (iOS)"
+    elif "iPad" in text:
+        os_name = "iPad (iPadOS)"
+    elif "Android" in text:
+        os_name = "Android"
+    elif "Mac OS X" in text or "Macintosh" in text:
+        os_name = "macOS"
+    elif "Linux" in text:
+        os_name = "Linux"
+
+    return f"{browser} · {os_name}"
+
+
+def extract_sender_metadata(req) -> dict[str, str]:
+    """Mengambil detail browser pengirim untuk keperluan moderasi admin saja."""
+    forwarded = (req.headers.get("X-Forwarded-For") or "").strip()
+    raw_ip = forwarded.split(",")[0].strip() if forwarded else (req.remote_addr or "").strip()
+    ip = raw_ip[:64]
+
+    user_agent = (req.headers.get("User-Agent") or "").strip()[:500]
+    browser = _parse_browser_os(user_agent)[:120]
+
+    accept_lang = (req.headers.get("Accept-Language") or "").strip()
+    language = accept_lang.split(",")[0].strip()[:80] if accept_lang else ""
+
+    raw_fp = f"{ip}|{user_agent}|{language}".encode("utf-8", errors="ignore")
+    fingerprint = hashlib.sha256(raw_fp).hexdigest()[:12].upper()
+
+    return {
+        "sender_ip": ip,
+        "sender_user_agent": user_agent,
+        "sender_browser": browser,
+        "sender_language": language,
+        "sender_fingerprint": fingerprint,
+    }
 
 
 def admin_required(view_func):

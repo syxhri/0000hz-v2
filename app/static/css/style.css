@@ -4439,3 +4439,27 @@ html[data-theme="light"][data-fx-mode="studio"] body[data-audio-state="playing"]
     opacity: 0.32;
     cursor: not-allowed;
 }
+
+
+/* --- Admin-Only Sender Browser Metadata Strip --- */
+.admin-sender-meta {
+    margin-top: 0.65rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.7rem;
+    color: var(--ash);
+}
+
+.sender-pill {
+    padding: 0.14rem 0.45rem;
+    border-radius: 5px;
+    border: 1px solid var(--line-strong);
+    color: var(--white-pure);
+    background: var(--white-soft);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+}

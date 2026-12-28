@@ -27,6 +27,7 @@ from app.db import (
 from app.giphy import is_allowed_giphy_url, search_gifs_paginated
 from app.itunes import search_songs_paginated
 from app.security import (
+    extract_sender_metadata,
     is_allowed_audio_preview_url,
     now_utc_naive,
     now_wita,
@@ -186,6 +187,7 @@ def send_message():
         song_preview_url = ""
         song_apple_url = ""
 
+    sender_meta = extract_sender_metadata(request)
     create_message(
         recipient_name=recipient_name,
         content=content,
@@ -198,6 +200,11 @@ def send_message():
         song_apple_url=song_apple_url,
         gif_url=gif_url,
         gif_title=gif_title,
+        sender_ip=sender_meta["sender_ip"],
+        sender_user_agent=sender_meta["sender_user_agent"],
+        sender_browser=sender_meta["sender_browser"],
+        sender_language=sender_meta["sender_language"],
+        sender_fingerprint=sender_meta["sender_fingerprint"],
         unlock_at=unlock_at_utc,
     )
 
