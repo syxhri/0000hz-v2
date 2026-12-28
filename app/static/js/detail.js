@@ -471,7 +471,7 @@
                 180;
             if (rawContent) {
                 for (let attempt = 0; attempt < 18; attempt++) {
-                    probe.font = "italic 400 " + msgFontSize + "px 'Lora', Georgia, serif";
+                    probe.font = "400 " + msgFontSize + "px 'Lora', Georgia, serif";
                     contentLines = wrapText(probe, rawContent, innerW);
                     if (contentLines.length * lineHeight <= innerAvailH || msgFontSize <= 22) break;
                     msgFontSize -= 2;
@@ -484,7 +484,7 @@
             const chromeH = headerAreaH + (songBoxH + songGap) + footerAreaH + 170 + (useStoryBg ? 0 : baseMargin * 2);
             if (rawContent) {
                 for (let attempt = 0; attempt < 14; attempt++) {
-                    probe.font = "italic 400 " + msgFontSize + "px 'Lora', Georgia, serif";
+                    probe.font = "400 " + msgFontSize + "px 'Lora', Georgia, serif";
                     contentLines = wrapText(probe, rawContent, innerW);
                     const needed = chromeH + contentLines.length * lineHeight;
                     if (needed <= MAX_H) {
@@ -702,12 +702,12 @@
 
         if (contentLines.length) {
             midY += isSquare ? 42 : isTall ? 68 : 56;
-            ctx.font = "italic 700 " + (isTall ? 116 : 82) + "px 'Lora', Georgia, serif";
+            ctx.font = "700 " + (isTall ? 116 : 82) + "px 'Lora', Georgia, serif";
             ctx.fillStyle = "rgba(" + fgRgb + ", 0.16)";
             ctx.fillText("“", isCentered ? anchorX : pad - 6, midY + 14);
 
             midY += isSquare ? 26 : isTall ? 42 : 34;
-            ctx.font = "italic 400 " + msgFontSize + "px 'Lora', Georgia, serif";
+            ctx.font = "400 " + msgFontSize + "px 'Lora', Georgia, serif";
             ctx.fillStyle = fgSecondary;
             contentLines.forEach(function (line) {
                 ctx.fillText(line, anchorX, midY);
