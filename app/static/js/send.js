@@ -401,6 +401,16 @@
         capsuleCheckbox.addEventListener("change", syncCapsuleFields);
     }
 
+    const allowRepliesCb = document.getElementById("allow_replies");
+    const recoveryPinFields = document.getElementById("recovery-pin-fields");
+    if (allowRepliesCb && recoveryPinFields) {
+        const syncReplyPin = function () {
+            recoveryPinFields.classList.toggle("is-open", allowRepliesCb.checked);
+        };
+        syncReplyPin();
+        allowRepliesCb.addEventListener("change", syncReplyPin);
+    }
+
     // =========================================================================
     // 4. Custom Dropdown Kategori + Opsi Custom
     // =========================================================================

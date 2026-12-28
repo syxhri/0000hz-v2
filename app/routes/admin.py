@@ -18,6 +18,7 @@ from app.db import (
     list_admins,
     list_all_messages_for_admin,
     list_public_categories,
+    regenerate_reply_token,
     toggle_message_visibility,
     verify_db_admin,
 )
@@ -122,6 +123,18 @@ def remove_admin(admin_id: int):
         flash("Akun admin berhasil dihapus.", "success")
     else:
         flash("Akun admin tidak ditemukan.", "error")
+    return redirect(url_for("admin.dashboard"))
+
+
+@admin_bp.route("/pesan/<int:message_id>/reset-inbox", methods=["POST"])
+@admin_required
+def reset_message_inbox(message_id: int):
+    """Membuat ulang tautan rahasia inbox balasan untuk membantu pengirim yang kehilangan link."""
+    new_tok = regenerate_reply_token(message_id)
+    if new_tok:
+        flash("Tautan inbox balasan berhasil diperbarui. Salin tautan baru dari baris pesan.", "success")
+    else:
+        flash("Pesan tidak ditemukan.", "error")
     return redirect(url_for("admin.dashboard"))
 
 

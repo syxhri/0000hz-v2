@@ -149,6 +149,18 @@
                 </div>
 
                 <div class="admin-row-actions">
+                    {% if msg.allow_replies and msg.reply_token %}
+                        <a href="{{ url_for('main.view_reply_inbox', public_id=msg.public_id, reply_token=msg.reply_token) }}"
+                           class="btn-ghost btn-sm"
+                           target="_blank"
+                           rel="noopener noreferrer">Inbox ({{ msg.replies_count }})</a>
+                        <form method="post"
+                              action="{{ url_for('admin.reset_message_inbox', message_id=msg.id) }}"
+                              onsubmit="return confirm('Buat ulang tautan inbox untuk pesan #{{ msg.id }}? Tautan lama tidak akan berlaku.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-ghost btn-sm">Reset Inbox</button>
+                        </form>
+                    {% endif %}
                     <form method="post" action="{{ url_for('admin.toggle_hide', message_id=msg.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn-ghost btn-sm">

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Inbox Saya — 00.00 Hz{% endblock %}
+
+{% block content %}
+<div class="detail-page-shell">
+    <section class="page-intro reveal-item">
+        <p class="mono-text intro-kicker">BALASAN TERSIMPAN</p>
+        <h1 class="page-title">Inbox Saya</h1>
+        <p class="page-subtitle">
+            Tautan balasan yang dibuka di browser ini tersimpan otomatis di sini.
+        </p>
+    </section>
+
+    <section class="inbox-links-box reveal-item">
+        <p class="mono-text intro-kicker">PULIHKAN DENGAN PIN</p>
+        <p class="inbox-warning">
+            Pindah perangkat atau riwayat terhapus? Masukkan kode pesan untuk memulihkan inbox memakai PIN.
+        </p>
+        <form id="recover-jump-form" class="inbox-link-copy-wrap">
+            <input type="text"
+                   id="recover-code-input"
+                   class="mono-text inbox-link-input"
+                   placeholder="Kode pesan (mis. abc123def4)"
+                   maxlength="24"
+                   required>
+            <button type="submit" class="btn-primary btn-sm">Lanjut</button>
+        </form>
+    </section>
+
+    <section class="replies-list-section reveal-item" aria-label="Daftar inbox tersimpan">
+        <div class="section-head mono-text">TERSIMPAN DI BROWSER INI</div>
+        <div id="saved-inboxes-list" class="replies-stack"></div>
+        <div id="saved-inboxes-empty" class="empty-state is-hidden">
+            <p class="empty-freq mono-text">00.00 Hz</p>
+            <h2>Belum ada inbox tersimpan</h2>
+            <p>Kirim pesan dengan balasan anonim aktif agar tautannya tersimpan otomatis di sini.</p>
+            <a href="{{ url_for('main.send_message') }}" class="btn-primary">Tulis Pesan</a>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    "use strict";
+    var KEY = "hz_saved_inboxes";
+    var listEl = document.getElementById("saved-inboxes-list");
+    var emptyEl = document.getElementById("saved-inboxes-empty");
+    var jumpForm = document.getElementById("recover-jump-form");
+    var codeInput = document.getElementById("recover-code-input");
+
+    if (jumpForm && codeInput) {
+        jumpForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var code = codeInput.value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (code) window.location.href = "/p/" + encodeURIComponent(code) + "/pulihkan";
+        });
+    }
+
+    function loadItems() {
+        try {
+            var raw = localStorage.getItem(KEY);
+            var parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function saveItems(items) {
+        try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (_) {}
+    }
+
+    function render() {
+        var items = loadItems();
+        listEl.replaceChildren();
+        if (!items.length) {
+            emptyEl.classList.remove("is-hidden");
+            return;
+        }
+        emptyEl.classList.add("is-hidden");
+        items.forEach(function (item) {
+            var card = document.createElement("div");
+            card.className = "reply-item-card";
+
+            var head = document.createElement("div");
+            head.className = "reply-item-head mono-text";
+            var idSpan = document.createElement("span");
+            idSpan.textContent = String(item.publicId || "").toUpperCase();
+            var dtSpan = document.createElement("span");
+            dtSpan.textContent = item.savedAt || "";
+            head.appendChild(idSpan);
+            head.appendChild(dtSpan);
+
+            var title = document.createElement("p");
+            title.className = "reply-item-text";
+            title.textContent = "Untuk: " + (item.recipientName || "Tanpa Nama");
+
+            var actions = document.createElement("div");
+            actions.className = "export-primary-actions";
+
+            var openBtn = document.createElement("a");
+            openBtn.href = item.inboxUrl;
+            openBtn.className = "btn-primary btn-sm";
+            openBtn.textContent = "Buka Inbox";
+
+            var delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn-ghost btn-sm";
+            delBtn.textContent = "Hapus";
+            delBtn.addEventListener("click", function () {
+                var next = loadItems().filter(function (x) { return x.publicId !== item.publicId; });
+                saveItems(next);
+                render();
+            });
+
+            actions.appendChild(openBtn);
+            actions.appendChild(delBtn);
+            card.appendChild(head);
+            card.appendChild(title);
+            card.appendChild(actions);
+            listEl.appendChild(card);
+        });
+    }
+
+    render();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Pulihkan Inbox — {{ message.public_id | upper }} — 00.00 Hz{% endblock %}
+
+{% block content %}
+<section class="auth-wrap reveal-item">
+    <p class="mono-text intro-kicker">PEMULIHAN INBOX · {{ message.public_id | upper }}</p>
+    <h1 class="auth-title">Pulihkan Inbox</h1>
+    <p class="auth-desc">
+        Masukkan PIN pemulihan untuk membuka kembali balasan pesan <strong>{{ message.recipient_name or 'Tanpa Nama' }}</strong>.
+    </p>
+
+    <form method="post" action="{{ url_for('main.recover_inbox', public_id=message.public_id) }}" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field-group">
+            <label for="recovery_pin">PIN Pemulihan</label>
+            <input type="password"
+                   id="recovery_pin"
+                   name="recovery_pin"
+                   placeholder="Masukkan PIN..."
+                   required>
+        </div>
+
+        <button type="submit" class="btn-primary btn-full">Buka Inbox</button>
+    </form>
+
+    <p class="field-hint" style="margin-top: 1rem;">
+        <a href="{{ url_for('main.view_message', public_id=message.public_id) }}" class="reset-link">Kembali ke pesan</a>
+    </p>
+</section>
+{% endblock %}

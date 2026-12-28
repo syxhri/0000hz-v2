@@ -187,6 +187,8 @@
                 <strong class="mono-text">00.00 Hz</strong> — <span class="footer-tagline">{{ app_tagline }}</span>
             </p>
             <div class="footer-meta mono-text">
+                <a href="{{ url_for('main.my_inboxes') }}" class="footer-link">Inbox Saya</a>
+                <span aria-hidden="true">/</span>
                 <span id="footer-timezone">WITA (UTC+8)</span>
                 {% if session.get('is_admin') %}
                     <span aria-hidden="true">/</span>

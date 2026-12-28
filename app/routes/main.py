@@ -30,6 +30,7 @@ from app.db import (
     list_public_messages,
     register_message_view,
     suggest_recipients,
+    verify_recovery_pin,
 )
 from app.giphy import is_allowed_giphy_url, search_gifs_paginated
 from app.itunes import find_fresh_preview_url, search_songs_paginated
@@ -124,6 +125,33 @@ def post_reply(public_id: str):
     return redirect(url_for("main.view_message", public_id=public_id) + "#bagian-balasan")
 
 
+@main_bp.route("/inbox")
+def my_inboxes():
+    """Halaman riwayat tautan inbox balasan yang tersimpan di browser + form pemulihan PIN."""
+    return render_template("my_inboxes.html")
+
+
+@main_bp.route("/p/<string:public_id>/pulihkan", methods=["GET", "POST"])
+def recover_inbox(public_id: str):
+    """Memulihkan akses inbox balasan menggunakan kode/PIN pemulihan opsional."""
+    message = get_public_message_by_public_id(public_id)
+    if not message or not message.get("allow_replies"):
+        abort(404)
+
+    if request.method == "POST":
+        pin = (request.form.get("recovery_pin") or "").strip()
+        token = verify_recovery_pin(public_id, pin)
+        if token:
+            flash("Inbox balasan berhasil dipulihkan.", "success")
+            return redirect(
+                url_for("main.view_reply_inbox", public_id=message["public_id"], reply_token=token)
+            )
+        flash("PIN pemulihan tidak cocok atau pesan ini tidak memakai PIN.", "error")
+        return render_template("recover_inbox.html", message=message), 401
+
+    return render_template("recover_inbox.html", message=message)
+
+
 @main_bp.route("/p/<string:public_id>/balasan/<string:reply_token>")
 def view_reply_inbox(public_id: str, reply_token: str):
     """Halaman rahasia milik pengirim untuk melihat & mengexport semua balasan untuk pesannya."""
@@ -198,6 +226,7 @@ def send_message():
         gif_title = ""
 
     allow_replies = request.form.get("allow_replies") == "on"
+    recovery_pin = (request.form.get("recovery_pin") or "").strip()[:60]
     is_concealed = request.form.get("is_concealed") == "on"
     enable_capsule = request.form.get("enable_capsule") == "on"
     unlock_at_raw = (request.form.get("unlock_at") or "").strip()
@@ -306,6 +335,7 @@ def send_message():
         allow_replies=allow_replies,
         is_concealed=is_concealed,
         reply_token=reply_token,
+        recovery_pin=recovery_pin,
         unlock_at=unlock_at_utc,
     )
 

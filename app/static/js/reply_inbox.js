@@ -29,6 +29,27 @@
     bindCopy("copy-secret-inbox-btn", "secret-inbox-url");
     bindCopy("copy-public-share-btn", "public-share-url");
 
+    // Auto-simpan tautan inbox rahasia ke localStorage agar bisa dibuka lagi jika link hilang
+    try {
+        const msgPayload = document.getElementById("inbox-message-payload");
+        const secretInp = document.getElementById("secret-inbox-url");
+        if (msgPayload && secretInp && secretInp.value) {
+            const m = JSON.parse(msgPayload.textContent);
+            const KEY = "hz_saved_inboxes";
+            const raw = localStorage.getItem(KEY);
+            const existing = raw ? JSON.parse(raw) : [];
+            const list = Array.isArray(existing) ? existing : [];
+            const filtered = list.filter(function (x) { return x && x.publicId !== m.public_id; });
+            filtered.unshift({
+                publicId: m.public_id,
+                recipientName: m.recipient_name || "Tanpa Nama",
+                inboxUrl: secretInp.value,
+                savedAt: m.created_at_display || "",
+            });
+            localStorage.setItem(KEY, JSON.stringify(filtered.slice(0, 30)));
+        }
+    } catch (_) {}
+
     const exportBtn = document.getElementById("export-replies-png-btn");
     const exportPanel = document.getElementById("replies-export-panel");
     const closeBtn = document.getElementById("close-replies-export-btn");

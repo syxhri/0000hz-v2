@@ -179,6 +179,9 @@ def _create_tables(cursor) -> None:
     cursor.execute(
         "ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_concealed SMALLINT NOT NULL DEFAULT 0"
     )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS recovery_pin_hash VARCHAR(255) NOT NULL DEFAULT ''"
+    )
 
     # Tabel balasan anonim per frekuensi
     cursor.execute(
@@ -560,7 +563,8 @@ def list_public_messages(
                song_artwork, song_preview_url, song_apple_url,
                song_explicit,
                gif_url, gif_title,
-               allow_replies, is_concealed, views_count,
+               allow_replies, is_concealed, reply_token, views_count,
+               (recovery_pin_hash <> '') AS has_recovery_pin,
                (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                unlock_at, created_at
         FROM messages
@@ -681,7 +685,8 @@ def get_public_message_by_id(message_id: int) -> dict | None:
                        song_artwork, song_preview_url, song_apple_url,
                        song_explicit,
                        gif_url, gif_title,
-                       allow_replies, is_concealed, views_count,
+                       allow_replies, is_concealed, reply_token, views_count,
+               (recovery_pin_hash <> '') AS has_recovery_pin,
                        (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                        unlock_at, created_at
                 FROM messages
@@ -715,7 +720,8 @@ def get_public_message_by_public_id(public_id: str) -> dict | None:
                        song_artwork, song_preview_url, song_apple_url,
                        song_explicit,
                        gif_url, gif_title,
-                       allow_replies, is_concealed, views_count,
+                       allow_replies, is_concealed, reply_token, views_count,
+               (recovery_pin_hash <> '') AS has_recovery_pin,
                        (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                        unlock_at, created_at
                 FROM messages
@@ -754,9 +760,12 @@ def create_message(
     allow_replies: bool = False,
     is_concealed: bool = False,
     reply_token: str = "",
+    recovery_pin: str = "",
     unlock_at,
 ) -> str:
     """Menyimpan pesan baru ke PostgreSQL/Supabase dengan public_id unik."""
+    pin_clean = (recovery_pin or "").strip()
+    pin_hash = generate_password_hash(pin_clean) if (allow_replies and len(pin_clean) >= 4) else ""
     conn = get_connection()
     try:
         with conn.cursor() as cursor:
@@ -773,9 +782,9 @@ def create_message(
                             gif_url, gif_title,
                             sender_ip, sender_user_agent, sender_browser,
                             sender_language, sender_fingerprint,
-                            allow_replies, is_concealed, reply_token,
+                            allow_replies, is_concealed, reply_token, recovery_pin_hash,
                             unlock_at, created_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             public_id,
@@ -799,6 +808,7 @@ def create_message(
                             1 if allow_replies else 0,
                             1 if is_concealed else 0,
                             (reply_token or "").strip()[:64],
+                            pin_hash,
                             unlock_at,
                             now_utc_naive(),
                         ),
@@ -851,7 +861,8 @@ def list_all_messages_for_admin(
         SELECT id, public_id, recipient_name, content, category,
                song_title, song_artist, unlock_at,
                is_hidden, created_at,
-               allow_replies, is_concealed, views_count,
+               allow_replies, is_concealed, reply_token, views_count,
+               (recovery_pin_hash <> '') AS has_recovery_pin,
                (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
                sender_ip, sender_user_agent, sender_browser,
                sender_language, sender_fingerprint
@@ -888,6 +899,8 @@ def list_all_messages_for_admin(
             "is_locked": is_locked,
             "is_capsule": unlock_at is not None,
             "allow_replies": bool(row.get("allow_replies")),
+            "reply_token": (row.get("reply_token") or "").strip(),
+            "has_recovery_pin": bool(row.get("has_recovery_pin")),
             "views_count": int(row.get("views_count") or 0),
             "replies_count": int(row.get("replies_count") or 0),
             "unlock_at_display": format_wita_display(unlock_at) if unlock_at else "",
@@ -1044,6 +1057,63 @@ def list_my_replies_for_message(message_id: int, replier_token: str) -> list[dic
         }
         for r in rows
     ]
+
+
+def verify_recovery_pin(public_id: str, pin: str) -> str | None:
+    """Memverifikasi PIN pemulihan pengirim. Jika valid, mengembalikan reply_token."""
+    cleaned_pid = (public_id or "").strip().lower()[:24]
+    cleaned_pin = (pin or "").strip()
+    if not cleaned_pid or not cleaned_pin:
+        return None
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT allow_replies, reply_token, recovery_pin_hash
+                FROM messages
+                WHERE public_id = %s AND is_hidden = 0
+                """,
+                (cleaned_pid,),
+            )
+            row = cursor.fetchone()
+    finally:
+        conn.close()
+
+    if not row or not row.get("allow_replies"):
+        return None
+    stored_hash = (row.get("recovery_pin_hash") or "").strip()
+    token = (row.get("reply_token") or "").strip()
+    if not stored_hash or not token:
+        return None
+    if check_password_hash(stored_hash, cleaned_pin):
+        return token
+    return None
+
+
+def regenerate_reply_token(message_id: int) -> str | None:
+    """Membuat ulang reply_token rahasia (khusus bantuan admin)."""
+    import secrets
+    new_tok = secrets.token_urlsafe(18)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE messages
+                SET reply_token = %s, allow_replies = 1
+                WHERE id = %s
+                RETURNING public_id
+                """,
+                (new_tok, message_id),
+            )
+            row = cursor.fetchone()
+        conn.commit()
+        if not row:
+            return None
+        return new_tok
+    finally:
+        conn.close()
 
 
 def get_message_reply_inbox(public_id: str, reply_token: str) -> tuple[dict | None, list[dict]]:

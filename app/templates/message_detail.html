@@ -511,6 +511,7 @@
                               required></textarea>
                 </div>
                 <div class="reply-form-actions">
+                    <a href="{{ url_for('main.recover_inbox', public_id=message.public_id) }}" class="reset-link mono-text" style="font-size: 0.72rem; margin-right: auto;">Pengirim? Pulihkan inbox</a>
                     <button type="submit" class="btn-primary btn-sm">Kirim Balasan</button>
                 </div>
             </form>
