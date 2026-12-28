@@ -320,6 +320,69 @@
         waveOpacity: 100,
     };
 
+    // Transform & Hit-box untuk editor interaktif (drag, pindah, zoom in/out per elemen)
+    const EL_LABELS = {
+        wave: "Wave",
+        recipient: "Penerima",
+        message: "Isi Pesan",
+        gif: "GIF",
+        song: "Musik",
+        footer: "Tautan",
+    };
+    const defaultTransforms = function () {
+        return {
+            wave: { x: 0, y: 0, s: 1 },
+            recipient: { x: 0, y: 0, s: 1 },
+            message: { x: 0, y: 0, s: 1 },
+            gif: { x: 0, y: 0, s: 1 },
+            song: { x: 0, y: 0, s: 1 },
+            footer: { x: 0, y: 0, s: 1 },
+        };
+    };
+    let elTransforms = defaultTransforms();
+    let elBoxes = {};
+    let selectedElKey = null;
+    let lastCleanCanvas = null;
+
+    const editorCanvas = document.getElementById("export-editor-canvas");
+    const editorSelLabel = document.getElementById("editor-selected-label");
+    const editorZoomVal = document.getElementById("editor-zoom-val");
+    const editorZoomInBtn = document.getElementById("editor-zoom-in");
+    const editorZoomOutBtn = document.getElementById("editor-zoom-out");
+    const editorResetPosBtn = document.getElementById("editor-reset-pos-btn");
+
+    function updateEditorToolbar() {
+        if (editorSelLabel) {
+            editorSelLabel.textContent = selectedElKey
+                ? "Dipilih: " + (EL_LABELS[selectedElKey] || selectedElKey)
+                : "Pilih & geser elemen";
+        }
+        if (editorZoomVal) {
+            const sc = selectedElKey ? elTransforms[selectedElKey].s : 1;
+            editorZoomVal.textContent = Math.round(sc * 100) + "%";
+        }
+    }
+
+    function paintEditorDisplay() {
+        if (!editorCanvas || !lastCleanCanvas) return;
+        editorCanvas.width = lastCleanCanvas.width;
+        editorCanvas.height = lastCleanCanvas.height;
+        const ectx = editorCanvas.getContext("2d");
+        ectx.clearRect(0, 0, editorCanvas.width, editorCanvas.height);
+        ectx.drawImage(lastCleanCanvas, 0, 0);
+
+        if (selectedElKey && elBoxes[selectedElKey]) {
+            const b = elBoxes[selectedElKey];
+            ectx.save();
+            ectx.strokeStyle = isLightTheme() ? "rgba(17,17,20,0.65)" : "rgba(255,255,255,0.75)";
+            ectx.lineWidth = 3;
+            ectx.setLineDash([12, 8]);
+            ectx.strokeRect(b.x - 10, b.y - 10, b.w + 20, b.h + 20);
+            ectx.restore();
+        }
+        updateEditorToolbar();
+    }
+
     // Custom Font state (client-side only, validated for security)
     const MAX_FONT_BYTES = 5 * 1024 * 1024; // 5 MB
     const ALLOWED_FONT_EXT = /\.(ttf|otf|woff|woff2)$/i;
@@ -494,14 +557,14 @@
 
         const hasSong = !msg.is_locked && msg.has_song && exportElements.song;
         const hasGif = !msg.is_locked && msg.has_gif && exportElements.gif;
-        const gifBoxH = hasGif ? (isSquare ? 180 : isTall ? 300 : 230) : 0;
-        const gifGap = hasGif ? (isTall ? 46 : 32) : 0;
+        const gifBoxH = hasGif ? (isSquare ? 185 : isTall ? 310 : 250) : 0;
+        const gifGap = hasGif ? (isTall ? 56 : 46) : 0;
         const songBoxH = hasSong ? (isSquare ? 138 : isTall ? 228 : 166) : 0;
-        const songGap = hasSong ? (isTall ? 64 : 42) : 0;
+        const songGap = hasSong ? (isTall ? 68 : 56) : 0;
         const footerAreaH = exportElements.link || exportElements.date
             ? (isSquare ? 156 : isTall ? 236 : 184)
             : 56;
-        const headerAreaH = isSquare ? 182 : isTall ? 268 : 220;
+        const headerAreaH = isSquare ? 190 : isTall ? 290 : 240;
 
         // Skala teks & elemen jauh lebih proporsional & besar untuk 9:16
         let msgFontSize = Math.round(
@@ -535,14 +598,14 @@
                 }
             }
         } else {
-            const MAX_H = 1520;
-            const MIN_H = 1040;
+            const MAX_H = hasGif && hasSong ? 1720 : 1520;
+            const MIN_H = hasGif && hasSong ? 1280 : 1040;
             const chromeH =
                 headerAreaH +
                 (gifBoxH + gifGap) +
                 (songBoxH + songGap) +
                 footerAreaH +
-                170 +
+                240 +
                 (useStoryBg ? 0 : baseMargin * 2);
             if (rawContent) {
                 for (let attempt = 0; attempt < 14; attempt++) {
@@ -633,55 +696,74 @@
             ctx.fillRect(cardX, cardY, cardW, cardH);
         }
 
+        elBoxes = {};
+        function drawWithTransform(key, baseX, baseY, baseW, baseH, drawFn) {
+            const tr = elTransforms[key] || { x: 0, y: 0, s: 1 };
+            const cx = baseX + baseW / 2 + tr.x;
+            const cy = baseY + baseH / 2 + tr.y;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(tr.s, tr.s);
+            ctx.translate(-(baseX + baseW / 2), -(baseY + baseH / 2));
+            drawFn();
+            ctx.restore();
+
+            const sw = baseW * tr.s;
+            const sh = baseH * tr.s;
+            elBoxes[key] = { x: cx - sw / 2, y: cy - sh / 2, w: sw, h: sh };
+        }
+
         if (exportElements.wave && waveAlphaMult > 0) {
-            const waveY = cardY + (isTall ? cardH * 0.21 : isSquare ? 175 : cardH * 0.22);
-            const waveAmpScale = isTall ? 1.45 : isSquare ? 0.78 : 1.04;
-            if (waveStyle === "pulse") {
-                for (let r = 0; r < (isTall ? 6 : 5); r++) {
+            const waveY = cardY + (isTall ? 195 : isSquare ? 132 : 168);
+            const waveAmpScale = isTall ? 1.2 : isSquare ? 0.65 : 0.85;
+            drawWithTransform("wave", cardX + 20, waveY - 70, cardW - 40, 140, function () {
+                if (waveStyle === "pulse") {
+                    for (let r = 0; r < (isTall ? 5 : 4); r++) {
+                        ctx.beginPath();
+                        ctx.arc(width * 0.5, waveY, (42 + r * 32) * waveAmpScale, 0, Math.PI * 2);
+                        const a = Math.min(0.65, (0.14 - r * 0.02) * waveAlphaMult);
+                        ctx.strokeStyle = "rgba(" + waveRgb + ", " + a.toFixed(3) + ")";
+                        ctx.lineWidth = r === 0 ? 2.4 : 1.3;
+                        ctx.stroke();
+                    }
+                } else if (waveStyle === "line") {
                     ctx.beginPath();
-                    ctx.arc(width * 0.5, waveY, (58 + r * 44) * waveAmpScale, 0, Math.PI * 2);
-                    const a = Math.min(0.65, (0.14 - r * 0.02) * waveAlphaMult);
-                    ctx.strokeStyle = "rgba(" + waveRgb + ", " + a.toFixed(3) + ")";
-                    ctx.lineWidth = r === 0 ? 2.4 : 1.3;
-                    ctx.stroke();
-                }
-            } else if (waveStyle === "line") {
-                ctx.beginPath();
-                for (let x = cardX; x <= cardX + cardW; x += 12) {
-                    const t = (x - cardX) / cardW;
-                    const env = Math.pow(Math.sin(t * Math.PI), 1.1);
-                    const wy = waveY + Math.sin(t * Math.PI * 5.2) * 40 * waveAmpScale * env;
-                    if (x === cardX) ctx.moveTo(x, wy);
-                    else ctx.lineTo(x, wy);
-                }
-                ctx.strokeStyle = "rgba(" + waveRgb + ", " + Math.min(0.8, 0.26 * waveAlphaMult).toFixed(3) + ")";
-                ctx.lineWidth = 2.8;
-                ctx.stroke();
-            } else {
-                const isOcean = waveStyle === "wave";
-                const count = isOcean ? 4 : 11;
-                for (let s = 0; s < count; s++) {
-                    const norm = s / Math.max(1, count - 1) - 0.5;
-                    ctx.beginPath();
-                    for (let x = cardX; x <= cardX + cardW; x += 14) {
+                    for (let x = cardX; x <= cardX + cardW; x += 12) {
                         const t = (x - cardX) / cardW;
-                        const env = Math.pow(Math.sin(t * Math.PI), isOcean ? 0.75 : 1.15);
-                        const wy =
-                            waveY +
-                            norm * (isOcean ? 78 : 104) * waveAmpScale * env +
-                            Math.sin(t * Math.PI * (isOcean ? 2.4 + s * 0.4 : 1.8 + s * 0.14) + s * 0.45) *
-                                36 *
-                                waveAmpScale *
-                                env;
+                        const env = Math.pow(Math.sin(t * Math.PI), 1.1);
+                        const wy = waveY + Math.sin(t * Math.PI * 5.2) * 34 * waveAmpScale * env;
                         if (x === cardX) ctx.moveTo(x, wy);
                         else ctx.lineTo(x, wy);
                     }
-                    const a = Math.min(0.7, (0.05 + (1 - Math.abs(norm) * 1.7) * 0.14) * waveAlphaMult);
-                    ctx.strokeStyle = "rgba(" + waveRgb + ", " + a.toFixed(3) + ")";
-                    ctx.lineWidth = s === Math.floor(count / 2) ? 2.3 : 1.2;
+                    ctx.strokeStyle = "rgba(" + waveRgb + ", " + Math.min(0.8, 0.26 * waveAlphaMult).toFixed(3) + ")";
+                    ctx.lineWidth = 2.8;
                     ctx.stroke();
+                } else {
+                    const isOcean = waveStyle === "wave";
+                    const count = isOcean ? 4 : 11;
+                    for (let s = 0; s < count; s++) {
+                        const norm = s / Math.max(1, count - 1) - 0.5;
+                        ctx.beginPath();
+                        for (let x = cardX; x <= cardX + cardW; x += 14) {
+                            const t = (x - cardX) / cardW;
+                            const env = Math.pow(Math.sin(t * Math.PI), isOcean ? 0.75 : 1.15);
+                            const wy =
+                                waveY +
+                                norm * (isOcean ? 54 : 72) * waveAmpScale * env +
+                                Math.sin(t * Math.PI * (isOcean ? 2.4 + s * 0.4 : 1.8 + s * 0.14) + s * 0.45) *
+                                    28 *
+                                    waveAmpScale *
+                                    env;
+                            if (x === cardX) ctx.moveTo(x, wy);
+                            else ctx.lineTo(x, wy);
+                        }
+                        const a = Math.min(0.7, (0.05 + (1 - Math.abs(norm) * 1.7) * 0.14) * waveAlphaMult);
+                        ctx.strokeStyle = "rgba(" + waveRgb + ", " + a.toFixed(3) + ")";
+                        ctx.lineWidth = s === Math.floor(count / 2) ? 2.3 : 1.2;
+                        ctx.stroke();
+                    }
                 }
-            }
+            });
         }
         ctx.restore();
 
@@ -728,65 +810,75 @@
             (hasGif ? gifGap + gifBoxH : 0) +
             (hasSong ? songGap + songBoxH : 0);
 
-        let midY = centerStartY + Math.max(0, (centerEndY - centerStartY - totalGroupH) * (isTall ? 0.44 : 0.4));
-
-        ctx.save();
-        ctx.textAlign = isCentered ? "center" : "left";
+        let midY = centerStartY + Math.max(0, (centerEndY - centerStartY - totalGroupH) * (isTall ? 0.44 : 0.36));
         const anchorX = isCentered ? width * 0.5 : pad;
 
-        ctx.font = "700 " + (isTall ? 28 : 21) + "px 'JetBrains Mono', monospace";
-        ctx.fillStyle = fgSecondary;
-        ctx.fillText("UNTUK", anchorX, midY);
-
-        midY += recFontSize + 10;
-        ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillStyle = fgPrimary;
-        const recName = msg.recipient_name || "Tanpa Nama";
-        const displayRec = recName.length > 26 ? recName.slice(0, 25) + "…" : recName;
-        ctx.fillText(displayRec, anchorX, midY);
-
-        midY += isSquare ? 28 : isTall ? 44 : 38;
-        ctx.strokeStyle = fgPrimary;
-        ctx.lineWidth = isTall ? 2.6 : 2;
-        if (isCentered) {
-            ctx.beginPath();
-            ctx.moveTo(width * 0.5 - 56, midY);
-            ctx.lineTo(width * 0.5 + 56, midY);
-            ctx.stroke();
-        } else {
-            ctx.beginPath();
-            ctx.moveTo(pad, midY);
-            ctx.lineTo(pad + (isTall ? 120 : 96), midY);
-            ctx.stroke();
-            ctx.strokeStyle = borderInner;
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.moveTo(pad + (isTall ? 132 : 106), midY);
-            ctx.lineTo(width - pad, midY);
-            ctx.stroke();
-        }
-
-        if (contentLines.length) {
-            midY += isSquare ? 42 : isTall ? 68 : 56;
-            ctx.font = "700 " + (isTall ? 116 : 82) + "px 'Lora', Georgia, serif";
-            ctx.fillStyle = "rgba(" + fgRgb + ", 0.16)";
-            ctx.fillText("“", isCentered ? anchorX : pad - 6, midY + 14);
-
-            midY += isSquare ? 26 : isTall ? 42 : 34;
-            ctx.font = getMessageFontCss(msgFontSize);
+        // Penerima (bisa digeser & zoom independen)
+        const recTopBase = midY - 24;
+        const recLineH = recFontSize + 52;
+        drawWithTransform("recipient", pad, recTopBase, innerW, recLineH, function () {
+            ctx.textAlign = isCentered ? "center" : "left";
+            ctx.font = "700 " + (isTall ? 28 : 21) + "px 'JetBrains Mono', monospace";
             ctx.fillStyle = fgSecondary;
-            contentLines.forEach(function (line) {
-                ctx.fillText(line, anchorX, midY);
-                midY += lineHeight;
-            });
-        }
-        ctx.restore();
+            ctx.fillText("UNTUK", anchorX, midY);
 
-        // === GIF (Jika ada dan diaktifkan pada sandbox export) ===
+            const nameY = midY + recFontSize + 10;
+            ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillStyle = fgPrimary;
+            const recName = msg.recipient_name || "Tanpa Nama";
+            const displayRec = recName.length > 26 ? recName.slice(0, 25) + "…" : recName;
+            ctx.fillText(displayRec, anchorX, nameY);
+
+            const divY = nameY + (isSquare ? 28 : isTall ? 44 : 38);
+            ctx.strokeStyle = fgPrimary;
+            ctx.lineWidth = isTall ? 2.6 : 2;
+            if (isCentered) {
+                ctx.beginPath();
+                ctx.moveTo(width * 0.5 - 56, divY);
+                ctx.lineTo(width * 0.5 + 56, divY);
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(pad, divY);
+                ctx.lineTo(pad + (isTall ? 120 : 96), divY);
+                ctx.stroke();
+                ctx.strokeStyle = borderInner;
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.moveTo(pad + (isTall ? 132 : 106), divY);
+                ctx.lineTo(width - pad, divY);
+                ctx.stroke();
+            }
+        });
+        midY += recFontSize + 10 + (isSquare ? 28 : isTall ? 44 : 38);
+
+        // Isi Pesan (bisa digeser & zoom independen)
+        if (contentLines.length) {
+            const msgTopBase = midY + (isSquare ? 24 : isTall ? 40 : 32);
+            const msgHBase = 64 + contentLines.length * lineHeight;
+            drawWithTransform("message", pad, msgTopBase, innerW, msgHBase, function () {
+                ctx.textAlign = isCentered ? "center" : "left";
+                let ly = midY + (isSquare ? 42 : isTall ? 68 : 56);
+                ctx.font = "700 " + (isTall ? 116 : 82) + "px 'Lora', Georgia, serif";
+                ctx.fillStyle = "rgba(" + fgRgb + ", 0.16)";
+                ctx.fillText("“", isCentered ? anchorX : pad - 6, ly + 14);
+
+                ly += isSquare ? 26 : isTall ? 42 : 34;
+                ctx.font = getMessageFontCss(msgFontSize);
+                ctx.fillStyle = fgSecondary;
+                contentLines.forEach(function (line) {
+                    ctx.fillText(line, anchorX, ly);
+                    ly += lineHeight;
+                });
+            });
+            midY = msgTopBase + msgHBase;
+        }
+
+        // === GIF (Rapi tanpa bentrok dengan kartu lagu!) ===
         if (hasGif) {
             const gifSrc = msg.gif_proxy_url || msg.gif_url;
             const gifImg = await loadArtworkImage(gifSrc);
-            const gifTopY = midY + gifGap - 14;
+            const gifTopY = midY + gifGap;
             const drawH = gifBoxH;
             let drawW = innerW;
             if (gifImg && gifImg.naturalWidth && gifImg.naturalHeight) {
@@ -795,79 +887,81 @@
             }
             const gifX = isCentered ? Math.round((width - drawW) / 2) : pad;
 
-            ctx.save();
-            drawRoundRect(ctx, gifX, gifTopY, drawW, drawH, Math.min(26, cardRadius));
-            ctx.clip();
-            if (gifImg) {
-                ctx.drawImage(gifImg, gifX, gifTopY, drawW, drawH);
-            } else {
-                ctx.fillStyle = "rgba(" + fgRgb + ", 0.08)";
-                ctx.fillRect(gifX, gifTopY, drawW, drawH);
-            }
-            ctx.restore();
+            drawWithTransform("gif", gifX, gifTopY, drawW, drawH, function () {
+                drawRoundRect(ctx, gifX, gifTopY, drawW, drawH, Math.min(26, cardRadius));
+                ctx.clip();
+                if (gifImg) {
+                    ctx.drawImage(gifImg, gifX, gifTopY, drawW, drawH);
+                } else {
+                    ctx.fillStyle = "rgba(" + fgRgb + ", 0.08)";
+                    ctx.fillRect(gifX, gifTopY, drawW, drawH);
+                }
+            });
             midY = gifTopY + drawH;
         }
 
-        // === KARTU LAGU ===
+        // === KARTU LAGU (Jarak aman di bawah GIF/pesan agar tidak pernah menumpuk!) ===
         if (hasSong) {
-            const songTopY = Math.min(centerEndY - songBoxH, midY + songGap - 14);
-            ctx.save();
-            ctx.shadowColor = light ? "rgba(17,17,20,0.08)" : "rgba(0,0,0,0.55)";
-            ctx.shadowBlur = 28;
-            ctx.shadowOffsetY = 10;
-            drawRoundRect(ctx, pad, songTopY, innerW, songBoxH, Math.min(30, cardRadius));
-            ctx.fillStyle = "rgba(" + fgRgb + ", 0.06)";
-            ctx.fill();
-            ctx.restore();
-
-            const artSize = songBoxH - (isTall ? 46 : 42);
-            const artX = pad + (isTall ? 23 : 21);
-            const artY = songTopY + (isTall ? 23 : 21);
+            const songTopY = midY + songGap;
             const artImg = await loadArtworkImage(msg.song_artwork);
-
-            ctx.save();
-            drawRoundRect(ctx, artX, artY, artSize, artSize, 18);
-            ctx.clip();
-            if (artImg) {
-                ctx.drawImage(artImg, artX, artY, artSize, artSize);
-            } else {
-                const cx = artX + artSize / 2;
-                const cy = artY + artSize / 2;
-                ctx.fillStyle = light ? "#1f1f24" : "#0e0e12";
-                ctx.fillRect(artX, artY, artSize, artSize);
-                ctx.beginPath();
-                ctx.arc(cx, cy, artSize * 0.3, 0, Math.PI * 2);
-                ctx.strokeStyle = "rgba(255,255,255,0.22)";
-                ctx.lineWidth = 2;
-                ctx.stroke();
-                ctx.beginPath();
-                ctx.arc(cx, cy, artSize * 0.1, 0, Math.PI * 2);
-                ctx.fillStyle = "#f5f5f7";
+            drawWithTransform("song", pad, songTopY, innerW, songBoxH, function () {
+                ctx.save();
+                ctx.shadowColor = light ? "rgba(17,17,20,0.08)" : "rgba(0,0,0,0.55)";
+                ctx.shadowBlur = 28;
+                ctx.shadowOffsetY = 10;
+                drawRoundRect(ctx, pad, songTopY, innerW, songBoxH, Math.min(30, cardRadius));
+                ctx.fillStyle = "rgba(" + fgRgb + ", 0.06)";
                 ctx.fill();
-            }
-            ctx.restore();
+                ctx.restore();
 
-            const textX = artX + artSize + (isTall ? 32 : 26);
-            ctx.font = "600 " + (isTall ? 18 : 14) + "px 'JetBrains Mono', monospace";
-            ctx.fillStyle = fgMuted;
-            ctx.fillText("SOUNDTRACK", textX, songTopY + Math.round(songBoxH * 0.28));
+                const artSize = songBoxH - (isTall ? 46 : 42);
+                const artX = pad + (isTall ? 23 : 21);
+                const artY = songTopY + (isTall ? 23 : 21);
 
-            ctx.font = "700 " + (isSquare ? 27 : isTall ? 40 : 32) + "px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillStyle = fgPrimary;
-            const songT = String(msg.song_title || "");
-            ctx.fillText(songT.length > 24 ? songT.slice(0, 23) + "…" : songT, textX, songTopY + Math.round(songBoxH * 0.56));
+                ctx.save();
+                drawRoundRect(ctx, artX, artY, artSize, artSize, 18);
+                ctx.clip();
+                if (artImg) {
+                    ctx.drawImage(artImg, artX, artY, artSize, artSize);
+                } else {
+                    const cx = artX + artSize / 2;
+                    const cy = artY + artSize / 2;
+                    ctx.fillStyle = light ? "#1f1f24" : "#0e0e12";
+                    ctx.fillRect(artX, artY, artSize, artSize);
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, artSize * 0.3, 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, artSize * 0.1, 0, Math.PI * 2);
+                    ctx.fillStyle = "#f5f5f7";
+                    ctx.fill();
+                }
+                ctx.restore();
 
-            ctx.font = "400 " + (isSquare ? 21 : isTall ? 29 : 24) + "px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillStyle = fgMuted;
-            const songA = String(msg.song_artist || "");
-            ctx.fillText(songA.length > 30 ? songA.slice(0, 29) + "…" : songA, textX, songTopY + Math.round(songBoxH * 0.78));
+                const textX = artX + artSize + (isTall ? 32 : 26);
+                ctx.font = "600 " + (isTall ? 18 : 14) + "px 'JetBrains Mono', monospace";
+                ctx.fillStyle = fgMuted;
+                ctx.fillText("SOUNDTRACK", textX, songTopY + Math.round(songBoxH * 0.28));
 
-            const eqHeights = isTall ? [18, 38, 26, 48, 22] : [14, 30, 20, 38, 16];
-            eqHeights.forEach(function (eh, idx) {
-                const ex = pad + innerW - (isTall ? 68 : 58) + idx * (isTall ? 11 : 9);
-                drawRoundRect(ctx, ex, songTopY + songBoxH / 2 - eh / 2, isTall ? 5 : 4, eh, 2.5);
+                ctx.font = "700 " + (isSquare ? 27 : isTall ? 40 : 32) + "px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillStyle = fgPrimary;
-                ctx.fill();
+                const songT = String(msg.song_title || "");
+                ctx.fillText(songT.length > 24 ? songT.slice(0, 23) + "…" : songT, textX, songTopY + Math.round(songBoxH * 0.56));
+
+                ctx.font = "400 " + (isSquare ? 21 : isTall ? 29 : 24) + "px 'Plus Jakarta Sans', sans-serif";
+                ctx.fillStyle = fgMuted;
+                const songA = String(msg.song_artist || "");
+                ctx.fillText(songA.length > 30 ? songA.slice(0, 29) + "…" : songA, textX, songTopY + Math.round(songBoxH * 0.78));
+
+                const eqHeights = isTall ? [18, 38, 26, 48, 22] : [14, 30, 20, 38, 16];
+                eqHeights.forEach(function (eh, idx) {
+                    const ex = pad + innerW - (isTall ? 68 : 58) + idx * (isTall ? 11 : 9);
+                    drawRoundRect(ctx, ex, songTopY + songBoxH / 2 - eh / 2, isTall ? 5 : 4, eh, 2.5);
+                    ctx.fillStyle = fgPrimary;
+                    ctx.fill();
+                });
             });
         }
 
@@ -917,6 +1011,9 @@
 
         if (lastObjectUrl) URL.revokeObjectURL(lastObjectUrl);
         lastObjectUrl = blob ? URL.createObjectURL(blob) : dataUrl;
+
+        lastCleanCanvas = off;
+        paintEditorDisplay();
 
         if (previewImg) previewImg.src = lastObjectUrl;
         if (downloadLink) {
@@ -1236,6 +1333,105 @@
         });
     }
 
+    // === Interaksi Drag, Pindah & Zoom In/Out Langsung pada Canvas Editor ===
+    if (editorCanvas) {
+        let dragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let origX = 0;
+        let origY = 0;
+
+        function toCanvasCoords(clientX, clientY) {
+            const rect = editorCanvas.getBoundingClientRect();
+            const scaleX = editorCanvas.width / Math.max(1, rect.width);
+            const scaleY = editorCanvas.height / Math.max(1, rect.height);
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY,
+            };
+        }
+
+        function hitTestElement(cx, cy) {
+            const priority = ["song", "gif", "message", "recipient", "wave"];
+            for (let i = 0; i < priority.length; i++) {
+                const k = priority[i];
+                const b = elBoxes[k];
+                if (b && cx >= b.x - 16 && cx <= b.x + b.w + 16 && cy >= b.y - 16 && cy <= b.y + b.h + 16) {
+                    return k;
+                }
+            }
+            return null;
+        }
+
+        editorCanvas.addEventListener("pointerdown", function (e) {
+            if (!editorCanvas.width) return;
+            const pt = toCanvasCoords(e.clientX, e.clientY);
+            const hit = hitTestElement(pt.x, pt.y);
+            selectedElKey = hit;
+            if (hit) {
+                dragging = true;
+                dragStartX = pt.x;
+                dragStartY = pt.y;
+                origX = elTransforms[hit].x;
+                origY = elTransforms[hit].y;
+                try {
+                    editorCanvas.setPointerCapture(e.pointerId);
+                } catch (_) {}
+            }
+            paintEditorDisplay();
+        });
+
+        editorCanvas.addEventListener("pointermove", function (e) {
+            if (!dragging || !selectedElKey) return;
+            const pt = toCanvasCoords(e.clientX, e.clientY);
+            elTransforms[selectedElKey].x = origX + (pt.x - dragStartX);
+            elTransforms[selectedElKey].y = origY + (pt.y - dragStartY);
+            scheduleSandboxRender();
+        });
+
+        const endDrag = function () {
+            if (dragging) {
+                dragging = false;
+                renderMessagePng().catch(function () {});
+            }
+        };
+        editorCanvas.addEventListener("pointerup", endDrag);
+        editorCanvas.addEventListener("pointercancel", endDrag);
+
+        editorCanvas.addEventListener(
+            "wheel",
+            function (e) {
+                if (!selectedElKey) return;
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.08 : -0.08;
+                const next = Math.max(0.4, Math.min(2.4, elTransforms[selectedElKey].s + delta));
+                elTransforms[selectedElKey].s = Number(next.toFixed(2));
+                updateEditorToolbar();
+                scheduleSandboxRender();
+            },
+            { passive: false }
+        );
+    }
+
+    function nudgeSelectedScale(delta) {
+        if (!selectedElKey) return;
+        const next = Math.max(0.4, Math.min(2.4, elTransforms[selectedElKey].s + delta));
+        elTransforms[selectedElKey].s = Number(next.toFixed(2));
+        updateEditorToolbar();
+        renderMessagePng().catch(function () {});
+    }
+
+    if (editorZoomInBtn) editorZoomInBtn.addEventListener("click", function () { nudgeSelectedScale(0.1); });
+    if (editorZoomOutBtn) editorZoomOutBtn.addEventListener("click", function () { nudgeSelectedScale(-0.1); });
+    if (editorResetPosBtn) {
+        editorResetPosBtn.addEventListener("click", function () {
+            elTransforms = defaultTransforms();
+            selectedElKey = null;
+            updateEditorToolbar();
+            renderMessagePng().catch(function () {});
+        });
+    }
+
     if (resetSandboxBtn) {
         resetSandboxBtn.addEventListener("click", function () {
             sandbox.bgHex = "";
@@ -1244,6 +1440,8 @@
             sandbox.fontScale = 100;
             sandbox.cardRadius = 38;
             sandbox.waveOpacity = 100;
+            elTransforms = defaultTransforms();
+            selectedElKey = null;
             customFontFamily = "";
             if (customFontFileInput) customFontFileInput.value = "";
             if (customFontUrlInput) customFontUrlInput.value = "";

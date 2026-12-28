@@ -346,9 +346,26 @@
                 </div>
             </div>
 
-            <div class="export-preview-wrap">
-                <img id="export-preview-img" class="export-preview-img" alt="Preview kartu pesan dalam format PNG">
+            <!-- Interactive Sandbox Editor Bar -->
+            <div class="editor-toolbar" id="editor-toolbar">
+                <div class="editor-toolbar-left">
+                    <span class="mono-text editor-sel-badge" id="editor-selected-label">Pilih &amp; geser elemen</span>
+                    <button type="button" class="btn-icon-subtle" id="editor-zoom-out" aria-label="Perkecil elemen" title="Zoom out elemen">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    </button>
+                    <span class="mono-text editor-zoom-val" id="editor-zoom-val">100%</span>
+                    <button type="button" class="btn-icon-subtle" id="editor-zoom-in" aria-label="Perbesar elemen" title="Zoom in elemen">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    </button>
+                </div>
+                <button type="button" class="btn-text-muted mono-text" id="editor-reset-pos-btn">Reset Posisi</button>
             </div>
+
+            <div class="export-preview-wrap export-editor-wrap">
+                <canvas id="export-editor-canvas" class="export-editor-canvas" aria-label="Editor interaktif preview kartu PNG"></canvas>
+                <img id="export-preview-img" class="is-hidden" alt="Preview kartu pesan dalam format PNG">
+            </div>
+            <p class="field-hint export-editor-hint">Klik elemen pada gambar lalu seret untuk memindahkan. Gunakan scroll mouse atau tombol +/- untuk zoom in/out elemen.</p>
 
             <div class="export-primary-actions">
                 <a id="export-download-link" class="btn-primary btn-sm" download="0000hz-{{ message.public_id }}.png">

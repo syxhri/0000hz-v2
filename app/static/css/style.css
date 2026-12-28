@@ -4344,3 +4344,66 @@ html[data-theme="light"][data-fx-mode="studio"] body[data-audio-state="playing"]
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+
+/* --- Interactive Drag & Zoom Sandbox Editor Toolbar --- */
+.editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.5rem 0.72rem;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--white-soft);
+}
+
+.editor-toolbar-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.editor-sel-badge {
+    font-size: 0.7rem;
+    color: var(--white-pure);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    margin-right: 0.35rem;
+}
+
+.editor-zoom-val {
+    font-size: 0.72rem;
+    color: var(--silver);
+    min-width: 40px;
+    text-align: center;
+}
+
+.export-editor-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0.5rem;
+}
+
+.export-editor-canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 520px;
+    width: auto;
+    height: auto;
+    cursor: grab;
+    touch-action: none;
+    border-radius: 10px;
+}
+
+.export-editor-canvas:active {
+    cursor: grabbing;
+}
+
+.export-editor-hint {
+    margin: -0.35rem 0 0;
+    font-size: 0.74rem;
+    color: var(--ash);
+}
