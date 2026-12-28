@@ -215,6 +215,23 @@
                         <button type="button" class="ratio-chip" data-ratio="4:5">4:5</button>
                         <button type="button" class="ratio-chip" data-ratio="3:4">3:4</button>
                         <button type="button" class="ratio-chip" data-ratio="1:1">1:1</button>
+                        <button type="button" class="ratio-chip" data-ratio="custom">Custom</button>
+                    </div>
+                </div>
+
+                <div class="export-custom-ratio-row is-hidden" id="export-custom-ratio-row">
+                    <span class="mono-text export-ratio-label">UKURAN</span>
+                    <div class="custom-ratio-inputs">
+                        <input type="number" id="custom-ratio-w" class="mini-num-input mono-text" value="2" min="1" max="32" step="1" aria-label="Rasio lebar">
+                        <span class="mono-text">:</span>
+                        <input type="number" id="custom-ratio-h" class="mini-num-input mono-text" value="3" min="1" max="32" step="1" aria-label="Rasio tinggi">
+                    </div>
+                </div>
+
+                <div class="export-ratio-row" id="story-bg-toggle-row">
+                    <span class="mono-text export-ratio-label">CANVAS</span>
+                    <div class="export-ratio-chips">
+                        <button type="button" class="export-toggle-chip" id="story-bg-toggle-btn">Background 9:16</button>
                     </div>
                 </div>
 
@@ -244,6 +261,55 @@
                         {% endif %}
                         <button type="button" class="export-toggle-chip is-active" data-toggle-el="link">Tautan</button>
                         <button type="button" class="export-toggle-chip is-active" data-toggle-el="date">Tanggal</button>
+                    </div>
+                </div>
+
+                <!-- Sandbox: Custom Warna (Color Picker + Hex Code) -->
+                <div class="export-sandbox-group">
+                    <div class="sandbox-head">
+                        <span class="mono-text export-ratio-label">WARNA CUSTOM</span>
+                        <button type="button" class="btn-text-muted mono-text" id="reset-export-sandbox-btn">Reset</button>
+                    </div>
+                    <div class="color-picker-grid">
+                        <label class="color-field">
+                            <span class="mono-text color-field-label">Latar</span>
+                            <div class="color-input-combo">
+                                <input type="color" id="color-bg-picker" value="#08080b" aria-label="Pilih warna latar">
+                                <input type="text" id="color-bg-hex" class="hex-input mono-text" placeholder="Auto" maxlength="7" aria-label="Kode hex warna latar">
+                            </div>
+                        </label>
+                        <label class="color-field">
+                            <span class="mono-text color-field-label">Kartu</span>
+                            <div class="color-input-combo">
+                                <input type="color" id="color-card-picker" value="#121216" aria-label="Pilih warna kartu">
+                                <input type="text" id="color-card-hex" class="hex-input mono-text" placeholder="Auto" maxlength="7" aria-label="Kode hex warna kartu">
+                            </div>
+                        </label>
+                        <label class="color-field">
+                            <span class="mono-text color-field-label">Teks</span>
+                            <div class="color-input-combo">
+                                <input type="color" id="color-text-picker" value="#f5f5f7" aria-label="Pilih warna teks">
+                                <input type="text" id="color-text-hex" class="hex-input mono-text" placeholder="Auto" maxlength="7" aria-label="Kode hex warna teks">
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Sandbox Sliders: Skala Teks, Sudut Kartu, Opasitas Wave -->
+                <div class="export-sandbox-group">
+                    <div class="sandbox-sliders-grid">
+                        <label class="sandbox-slider-row">
+                            <span class="mono-text color-field-label">Teks <strong id="val-font-scale">100%</strong></span>
+                            <input type="range" id="sandbox-font-scale" min="75" max="135" value="100" step="5">
+                        </label>
+                        <label class="sandbox-slider-row">
+                            <span class="mono-text color-field-label">Sudut <strong id="val-card-radius">38px</strong></span>
+                            <input type="range" id="sandbox-card-radius" min="0" max="64" value="38" step="2">
+                        </label>
+                        <label class="sandbox-slider-row">
+                            <span class="mono-text color-field-label">Wave <strong id="val-wave-opacity">100%</strong></span>
+                            <input type="range" id="sandbox-wave-opacity" min="0" max="200" value="100" step="10">
+                        </label>
                     </div>
                 </div>
             </div>

@@ -4098,3 +4098,121 @@ html[data-theme="light"][data-fx-mode="studio"] body[data-audio-state="playing"]
     color: var(--bg);
     border-color: var(--white-pure);
 }
+
+
+/* --- PNG Export Sandbox: Custom Ratio, Color Pickers & Sliders --- */
+.export-custom-ratio-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+}
+
+.custom-ratio-inputs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.mini-num-input {
+    width: 60px;
+    padding: 0.3rem 0.45rem;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-input);
+    color: var(--white-pure);
+    font-size: 0.78rem;
+    text-align: center;
+}
+
+.export-sandbox-group {
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.sandbox-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.color-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+.color-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+}
+
+.color-field-label {
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    color: var(--silver);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.color-input-combo {
+    display: flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.2rem 0.38rem 0.2rem 0.24rem;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-input);
+}
+
+.color-input-combo input[type="color"] {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.color-input-combo .hex-input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--white-pure);
+    font-size: 0.72rem;
+    outline: none;
+    text-transform: uppercase;
+}
+
+.sandbox-sliders-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.sandbox-slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+}
+
+.sandbox-slider-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--white-pure);
+    cursor: pointer;
+}
+
+@media (max-width: 639px) {
+    .color-picker-grid,
+    .sandbox-sliders-grid {
+        grid-template-columns: 1fr;
+    }
+}
