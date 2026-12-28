@@ -358,7 +358,15 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                 </div>
-                <button type="button" class="btn-text-muted mono-text" id="editor-reset-pos-btn">Reset Posisi</button>
+                <div class="editor-toolbar-left">
+                    <button type="button" class="btn-icon-subtle" id="editor-undo-btn" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)" disabled>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+                    </button>
+                    <button type="button" class="btn-icon-subtle" id="editor-redo-btn" aria-label="Redo (Ctrl+Y)" title="Redo (Ctrl+Y)" disabled>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg>
+                    </button>
+                    <button type="button" class="btn-text-muted mono-text" id="editor-reset-pos-btn">Reset Posisi</button>
+                </div>
             </div>
 
             <div class="export-preview-wrap export-editor-wrap">

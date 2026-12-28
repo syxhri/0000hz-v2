@@ -320,8 +320,10 @@
         waveOpacity: 100,
     };
 
-    // Transform & Hit-box untuk editor interaktif (drag, pindah, zoom in/out per elemen)
+    // Transform & Hit-box untuk editor interaktif (drag, pindah, zoom in/out SEMUA elemen selain background)
     const EL_LABELS = {
+        header: "Header",
+        category: "Kategori",
         wave: "Wave",
         recipient: "Penerima",
         message: "Isi Pesan",
@@ -331,6 +333,8 @@
     };
     const defaultTransforms = function () {
         return {
+            header: { x: 0, y: 0, s: 1 },
+            category: { x: 0, y: 0, s: 1 },
             wave: { x: 0, y: 0, s: 1 },
             recipient: { x: 0, y: 0, s: 1 },
             message: { x: 0, y: 0, s: 1 },
@@ -343,6 +347,105 @@
     let elBoxes = {};
     let selectedElKey = null;
     let lastCleanCanvas = null;
+
+    // Undo / Redo history stack
+    const historyStack = [];
+    let historyIndex = -1;
+    let isRestoringHistory = false;
+    const editorUndoBtn = document.getElementById("editor-undo-btn");
+    const editorRedoBtn = document.getElementById("editor-redo-btn");
+
+    function snapshotEditorState() {
+        return JSON.stringify({
+            elTransforms: elTransforms,
+            sandbox: sandbox,
+            currentRatio: currentRatio,
+            storyBgMode: storyBgMode,
+            cardThemeMode: cardThemeMode,
+            cardAlign: cardAlign,
+            exportElements: exportElements,
+        });
+    }
+
+    function syncUndoRedoButtons() {
+        if (editorUndoBtn) editorUndoBtn.disabled = historyIndex <= 0;
+        if (editorRedoBtn) editorRedoBtn.disabled = historyIndex >= historyStack.length - 1;
+    }
+
+    function pushHistory() {
+        if (isRestoringHistory) return;
+        const snap = snapshotEditorState();
+        if (historyIndex >= 0 && historyStack[historyIndex] === snap) return;
+        if (historyIndex < historyStack.length - 1) {
+            historyStack.splice(historyIndex + 1);
+        }
+        historyStack.push(snap);
+        if (historyStack.length > 50) {
+            historyStack.shift();
+        }
+        historyIndex = historyStack.length - 1;
+        syncUndoRedoButtons();
+    }
+
+    function restoreHistory(snapStr) {
+        if (!snapStr) return;
+        isRestoringHistory = true;
+        try {
+            const st = JSON.parse(snapStr);
+            if (st.elTransforms) elTransforms = st.elTransforms;
+            if (st.sandbox) Object.assign(sandbox, st.sandbox);
+            if (st.currentRatio) currentRatio = st.currentRatio;
+            if (typeof st.storyBgMode === "boolean") storyBgMode = st.storyBgMode;
+            if (st.cardThemeMode) cardThemeMode = st.cardThemeMode;
+            if (st.cardAlign) cardAlign = st.cardAlign;
+            if (st.exportElements) Object.assign(exportElements, st.exportElements);
+
+            // Sync toolbar UI
+            if (fontScaleSlider) fontScaleSlider.value = String(sandbox.fontScale);
+            if (fontScaleVal) fontScaleVal.textContent = sandbox.fontScale + "%";
+            if (radiusSlider) radiusSlider.value = String(sandbox.cardRadius);
+            if (radiusVal) radiusVal.textContent = sandbox.cardRadius + "px";
+            if (waveOpSlider) waveOpSlider.value = String(sandbox.waveOpacity);
+            if (waveOpVal) waveOpVal.textContent = sandbox.waveOpacity + "%";
+            if (colorBgHex) colorBgHex.value = sandbox.bgHex || "";
+            if (colorCardHex) colorCardHex.value = sandbox.cardHex || "";
+            if (colorTextHex) colorTextHex.value = sandbox.textHex || "";
+            if (storyBgBtn) storyBgBtn.classList.toggle("is-active", storyBgMode);
+            document.querySelectorAll(".ratio-chip").forEach(function (c) {
+                c.classList.toggle("is-active", c.getAttribute("data-ratio") === currentRatio);
+            });
+            document.querySelectorAll("[data-card-theme]").forEach(function (c) {
+                c.classList.toggle("is-active", c.getAttribute("data-card-theme") === cardThemeMode);
+            });
+            document.querySelectorAll("[data-card-align]").forEach(function (c) {
+                c.classList.toggle("is-active", c.getAttribute("data-card-align") === cardAlign);
+            });
+            document.querySelectorAll("[data-toggle-el]").forEach(function (c) {
+                const k = c.getAttribute("data-toggle-el");
+                if (k && k in exportElements) c.classList.toggle("is-active", exportElements[k]);
+            });
+            syncStoryBgRow();
+            updateEditorToolbar();
+            renderMessagePng().catch(function () {});
+        } finally {
+            isRestoringHistory = false;
+            syncUndoRedoButtons();
+        }
+    }
+
+    function performUndo() {
+        if (historyIndex > 0) {
+            historyIndex -= 1;
+            restoreHistory(historyStack[historyIndex]);
+        }
+    }
+
+    function performRedo() {
+        if (historyIndex < historyStack.length - 1) {
+            historyIndex += 1;
+            restoreHistory(historyStack[historyIndex]);
+        }
+    }
 
     const editorCanvas = document.getElementById("export-editor-canvas");
     const editorSelLabel = document.getElementById("editor-selected-label");
@@ -767,34 +870,39 @@
         }
         ctx.restore();
 
-        // === HEADER ===
+        // === HEADER (editable) ===
         const headY = cardY + (isSquare ? 72 : isTall ? 104 : 90);
-        ctx.beginPath();
-        ctx.arc(pad + 9, headY - 8, isTall ? 9 : 7, 0, Math.PI * 2);
-        ctx.fillStyle = fgPrimary;
-        ctx.fill();
+        drawWithTransform("header", pad, headY - 30, innerW, 42, function () {
+            ctx.beginPath();
+            ctx.arc(pad + 9, headY - 8, isTall ? 9 : 7, 0, Math.PI * 2);
+            ctx.fillStyle = fgPrimary;
+            ctx.fill();
 
-        ctx.font = "700 " + (isTall ? 30 : 24) + "px 'JetBrains Mono', monospace";
-        ctx.fillStyle = fgPrimary;
-        ctx.fillText("00.00 HZ", pad + (isTall ? 34 : 28), headY);
+            ctx.font = "700 " + (isTall ? 30 : 24) + "px 'JetBrains Mono', monospace";
+            ctx.fillStyle = fgPrimary;
+            ctx.fillText("00.00 HZ", pad + (isTall ? 34 : 28), headY);
 
-        const codeText = (msg.public_id || "").toUpperCase() + (msg.channel_code ? " · " + msg.channel_code : "");
-        ctx.font = "600 " + (isTall ? 23 : 19) + "px 'JetBrains Mono', monospace";
-        ctx.fillStyle = fgMuted;
-        const codeW = ctx.measureText(codeText).width;
-        ctx.fillText(codeText, width - pad - codeW, headY);
+            const codeText = (msg.public_id || "").toUpperCase() + (msg.channel_code ? " · " + msg.channel_code : "");
+            ctx.font = "600 " + (isTall ? 23 : 19) + "px 'JetBrains Mono', monospace";
+            ctx.fillStyle = fgMuted;
+            const codeW = ctx.measureText(codeText).width;
+            ctx.fillText(codeText, width - pad - codeW, headY);
+        });
 
+        // === KATEGORI PILL (editable) ===
         if (msg.category_label) {
             const catY = headY + (isSquare ? 44 : isTall ? 68 : 56);
             const catText = msg.category_label.toUpperCase();
             ctx.font = "600 " + (isTall ? 21 : 17) + "px 'JetBrains Mono', monospace";
             const cw = ctx.measureText(catText).width + (isTall ? 42 : 34);
             const ch = isTall ? 44 : 36;
-            drawRoundRect(ctx, pad, catY - ch + 10, cw, ch, ch / 2);
-            ctx.fillStyle = "rgba(" + fgRgb + ", 0.09)";
-            ctx.fill();
-            ctx.fillStyle = fgPrimary;
-            ctx.fillText(catText, pad + (isTall ? 21 : 17), catY - 2);
+            drawWithTransform("category", pad, catY - ch + 10, cw, ch, function () {
+                drawRoundRect(ctx, pad, catY - ch + 10, cw, ch, ch / 2);
+                ctx.fillStyle = "rgba(" + fgRgb + ", 0.09)";
+                ctx.fill();
+                ctx.fillStyle = fgPrimary;
+                ctx.fillText(catText, pad + (isTall ? 21 : 17), catY - 2);
+            });
         }
 
         // === GRUP FOKAL TENGAH ===
@@ -965,40 +1073,42 @@
             });
         }
 
-        // === FOOTER MINIMALIS ===
+        // === FOOTER MINIMALIS (editable) ===
         if (exportElements.link || exportElements.date) {
-            ctx.strokeStyle = borderInner;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(pad, footerTopY);
-            ctx.lineTo(width - pad, footerTopY);
-            ctx.stroke();
+            drawWithTransform("footer", pad, footerTopY, innerW, footerAreaH - 30, function () {
+                ctx.strokeStyle = borderInner;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(pad, footerTopY);
+                ctx.lineTo(width - pad, footerTopY);
+                ctx.stroke();
 
-            let fy = footerTopY + (isTall ? 56 : 46);
-            if (exportElements.link) {
-                const shortLink = shareUrl.replace(/^https?:\/\//, "");
-                const drawLink = shortLink.length > 46 ? shortLink.slice(0, 45) + "…" : shortLink;
+                let fy = footerTopY + (isTall ? 56 : 46);
+                if (exportElements.link) {
+                    const shortLink = shareUrl.replace(/^https?:\/\//, "");
+                    const drawLink = shortLink.length > 46 ? shortLink.slice(0, 45) + "…" : shortLink;
 
-                ctx.font = "600 " + (isTall ? 18 : 15) + "px 'JetBrains Mono', monospace";
-                ctx.fillStyle = fgMuted;
-                ctx.fillText("TAUTAN PESAN", pad, fy);
+                    ctx.font = "600 " + (isTall ? 18 : 15) + "px 'JetBrains Mono', monospace";
+                    ctx.fillStyle = fgMuted;
+                    ctx.fillText("TAUTAN PESAN", pad, fy);
 
-                ctx.font = "700 " + (isTall ? 30 : 22) + "px 'JetBrains Mono', monospace";
-                ctx.fillStyle = fgPrimary;
-                ctx.fillText(drawLink, pad, fy + (isTall ? 40 : 34));
-                fy += isTall ? 88 : 74;
-            }
+                    ctx.font = "700 " + (isTall ? 30 : 22) + "px 'JetBrains Mono', monospace";
+                    ctx.fillStyle = fgPrimary;
+                    ctx.fillText(drawLink, pad, fy + (isTall ? 40 : 34));
+                    fy += isTall ? 88 : 74;
+                }
 
-            if (exportElements.date) {
-                ctx.font = "500 " + (isTall ? 21 : 17) + "px 'JetBrains Mono', monospace";
-                ctx.fillStyle = fgMuted;
-                ctx.fillText(msg.created_at_display || "00.00 Hz", pad, fy + 6);
+                if (exportElements.date) {
+                    ctx.font = "500 " + (isTall ? 21 : 17) + "px 'JetBrains Mono', monospace";
+                    ctx.fillStyle = fgMuted;
+                    ctx.fillText(msg.created_at_display || "00.00 Hz", pad, fy + 6);
 
-                const tagName = useStoryBg ? currentRatio.toUpperCase() + " IN 9:16" : currentRatio.toUpperCase();
-                const rightTag = "00.00 HZ · " + tagName;
-                const rtW = ctx.measureText(rightTag).width;
-                ctx.fillText(rightTag, width - pad - rtW, fy + 6);
-            }
+                    const tagName = useStoryBg ? currentRatio.toUpperCase() + " IN 9:16" : currentRatio.toUpperCase();
+                    const rightTag = "00.00 HZ · " + tagName;
+                    const rtW = ctx.measureText(rightTag).width;
+                    ctx.fillText(rightTag, width - pad - rtW, fy + 6);
+                }
+            });
         }
 
         const dataUrl = off.toDataURL("image/png");
@@ -1204,6 +1314,7 @@
         storyBgBtn.addEventListener("click", function () {
             storyBgMode = !storyBgMode;
             storyBgBtn.classList.toggle("is-active", storyBgMode);
+            pushHistory();
             renderMessagePng().catch(function () {});
         });
     }
@@ -1352,7 +1463,7 @@
         }
 
         function hitTestElement(cx, cy) {
-            const priority = ["song", "gif", "message", "recipient", "wave"];
+            const priority = ["song", "gif", "message", "recipient", "category", "header", "footer", "wave"];
             for (let i = 0; i < priority.length; i++) {
                 const k = priority[i];
                 const b = elBoxes[k];
@@ -1392,6 +1503,7 @@
         const endDrag = function () {
             if (dragging) {
                 dragging = false;
+                pushHistory();
                 renderMessagePng().catch(function () {});
             }
         };
@@ -1417,20 +1529,41 @@
         if (!selectedElKey) return;
         const next = Math.max(0.4, Math.min(2.4, elTransforms[selectedElKey].s + delta));
         elTransforms[selectedElKey].s = Number(next.toFixed(2));
+        pushHistory();
         updateEditorToolbar();
         renderMessagePng().catch(function () {});
     }
 
     if (editorZoomInBtn) editorZoomInBtn.addEventListener("click", function () { nudgeSelectedScale(0.1); });
     if (editorZoomOutBtn) editorZoomOutBtn.addEventListener("click", function () { nudgeSelectedScale(-0.1); });
+    if (editorUndoBtn) editorUndoBtn.addEventListener("click", performUndo);
+    if (editorRedoBtn) editorRedoBtn.addEventListener("click", performRedo);
     if (editorResetPosBtn) {
         editorResetPosBtn.addEventListener("click", function () {
             elTransforms = defaultTransforms();
             selectedElKey = null;
+            pushHistory();
             updateEditorToolbar();
             renderMessagePng().catch(function () {});
         });
     }
+
+    document.addEventListener("keydown", function (e) {
+        if (!exportPanel || exportPanel.classList.contains("is-hidden")) return;
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea") return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+            e.preventDefault();
+            if (e.shiftKey) performRedo();
+            else performUndo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+            e.preventDefault();
+            performRedo();
+        }
+    });
+
+    // Simpan snapshot awal ketika panel export dibuka pertama kali
+    pushHistory();
 
     if (resetSandboxBtn) {
         resetSandboxBtn.addEventListener("click", function () {
@@ -1455,6 +1588,7 @@
             if (radiusVal) radiusVal.textContent = "38px";
             if (waveOpSlider) waveOpSlider.value = "100";
             if (waveOpVal) waveOpVal.textContent = "100%";
+            pushHistory();
             renderMessagePng().catch(function () {});
         });
     }
@@ -1469,6 +1603,7 @@
                 customRatioRow.classList.toggle("is-hidden", currentRatio !== "custom");
             }
             syncStoryBgRow();
+            pushHistory();
             renderMessagePng().catch(function () {});
         });
     });
@@ -1480,6 +1615,7 @@
             document.querySelectorAll("[data-card-theme]").forEach(function (c) {
                 c.classList.toggle("is-active", c === chip);
             });
+            pushHistory();
             renderMessagePng().catch(function () {});
         });
     });
@@ -1490,6 +1626,7 @@
             document.querySelectorAll("[data-card-align]").forEach(function (c) {
                 c.classList.toggle("is-active", c === chip);
             });
+            pushHistory();
             renderMessagePng().catch(function () {});
         });
     });
@@ -1500,6 +1637,7 @@
             if (!key || !(key in exportElements)) return;
             exportElements[key] = !exportElements[key];
             chip.classList.toggle("is-active", exportElements[key]);
+            pushHistory();
             renderMessagePng().catch(function () {});
         });
     });
