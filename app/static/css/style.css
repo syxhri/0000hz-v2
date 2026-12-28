@@ -3992,3 +3992,70 @@ html[data-theme="light"][data-fx-mode="beat"] body[data-audio-state="playing"] .
 html[data-theme="light"][data-fx-mode="studio"] body[data-audio-state="playing"] .beat-flash-veil {
     opacity: calc(0.25 + var(--beat-energy, 0) * 0.5 + var(--beat-kick, 0) * 0.25) !important;
 }
+
+
+/* ==========================================================================
+   V2.4 FIX: Centered Dial Needle Overlay & Export Aspect Ratio Chips
+   ========================================================================== */
+
+.dial-ruler-inner {
+    position: relative;
+}
+
+.dial-needle {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: 2px !important;
+    height: 15px !important;
+    margin-left: -1px !important;
+    margin-top: -7.5px !important;
+    border-radius: 2px;
+    pointer-events: none;
+    will-change: transform;
+    z-index: 2;
+}
+
+.export-ratio-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.export-ratio-label {
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    color: var(--ash);
+}
+
+.export-ratio-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.ratio-chip {
+    padding: 0.34rem 0.66rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--silver);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.ratio-chip:hover {
+    color: var(--white-pure);
+    border-color: var(--white-pure);
+}
+
+.ratio-chip.is-active {
+    background: var(--white-pure);
+    color: var(--bg);
+    border-color: var(--white-pure);
+}
