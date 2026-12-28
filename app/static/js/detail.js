@@ -305,6 +305,9 @@
     let lastDataUrl = null;
     let lastObjectUrl = null;
     let currentRatio = "auto";
+    let cardThemeMode = "auto"; // "auto" | "dark" | "light"
+    let cardAlign = "left"; // "left" | "center"
+    const exportElements = { wave: true, song: true, link: true, date: true };
 
     function wrapText(ctx, text, maxWidth) {
         const paragraphs = String(text || "").split(/\r?\n/);
@@ -359,7 +362,8 @@
     }
 
     async function renderMessagePng() {
-        const light = isLightTheme();
+        const light = cardThemeMode === "auto" ? isLightTheme() : cardThemeMode === "light";
+        const isCentered = cardAlign === "center";
         const fxMode = document.documentElement.getAttribute("data-fx-mode") || "aura";
         const waveStyle = document.documentElement.getAttribute("data-wave-style") || "silk";
         const width = 1080;
@@ -373,7 +377,6 @@
             } catch (_) {}
         }
 
-        // Tentukan tinggi target berdasarkan rasio pilihan pengguna
         const ratioMap = {
             "9:16": 1920,
             "3:4": 1440,
@@ -395,17 +398,19 @@
         const pad = cardX + (isSquare ? 56 : 72);
         const innerW = width - pad * 2;
 
-        const hasSong = !msg.is_locked && msg.has_song;
-        const songBoxH = hasSong ? (isSquare ? 136 : isTall ? 186 : 162) : 0;
-        const footerAreaH = isSquare ? 164 : isTall ? 220 : 190;
-        const headerAreaH = isSquare ? 200 : isTall ? 290 : 240;
+        const hasSong = !msg.is_locked && msg.has_song && exportElements.song;
+        const songBoxH = hasSong ? (isSquare ? 136 : isTall ? 196 : 162) : 0;
+        const songGap = hasSong ? (isTall ? 68 : 44) : 0;
+        const footerAreaH = exportElements.link || exportElements.date
+            ? (isSquare ? 158 : isTall ? 200 : 184)
+            : 64;
+        const headerAreaH = isSquare ? 186 : isTall ? 250 : 226;
 
         const probe = document.createElement("canvas").getContext("2d");
         let height = ratioMap[currentRatio] || 1350;
 
-        // Skala awal font isi pesan mengikuti rasio dan panjang teks
         let msgFontSize = isTall
-            ? rawContent.length > 260 ? 40 : rawContent.length > 140 ? 48 : 58
+            ? rawContent.length > 260 ? 40 : rawContent.length > 140 ? 48 : 56
             : isSquare
             ? rawContent.length > 220 ? 28 : rawContent.length > 120 ? 34 : 42
             : rawContent.length > 260 ? 34 : rawContent.length > 150 ? 40 : 48;
@@ -413,8 +418,7 @@
         let contentLines = [];
 
         if (hasFixedRatio) {
-            // Rasio tetap: font otomatis mengecil bila pesan panjang agar penerima, lagu, & link tetap muat penuh!
-            const availForMsg = height - cardMargin * 2 - headerAreaH - (hasSong ? songBoxH + 56 : 24) - footerAreaH - 120;
+            const availForMsg = height - cardMargin * 2 - headerAreaH - (songBoxH + songGap) - footerAreaH - 170;
             if (rawContent) {
                 for (let attempt = 0; attempt < 16; attempt++) {
                     probe.font = "italic 400 " + msgFontSize + "px 'Lora', Georgia, serif";
@@ -425,10 +429,9 @@
                 }
             }
         } else {
-            // Rasio Auto: tinggi menyesuaikan isi pesan (dibatasi 1040..1520, lalu font mengecil)
             const MAX_H = 1520;
             const MIN_H = 1040;
-            const baseChrome = cardMargin * 2 + headerAreaH + (hasSong ? songBoxH + 56 : 24) + footerAreaH + 140;
+            const baseChrome = cardMargin * 2 + headerAreaH + (songBoxH + songGap) + footerAreaH + 170;
             if (rawContent) {
                 for (let attempt = 0; attempt < 12; attempt++) {
                     probe.font = "italic 400 " + msgFontSize + "px 'Lora', Georgia, serif";
@@ -468,14 +471,13 @@
         const borderInner = light ? "rgba(17,17,20,0.09)" : "rgba(255,255,255,0.09)";
         const waveRgb = light ? "17, 17, 20" : "255, 255, 255";
 
-        // Latar utama
         const bgGrad = ctx.createLinearGradient(0, 0, width, height);
         bgGrad.addColorStop(0, bgTop);
         bgGrad.addColorStop(1, bgBot);
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, width, height);
 
-        // Kartu utama tanpa outline kasar (soft elevation shadow)
+        // Kartu utama tanpa outline kasar
         ctx.save();
         ctx.shadowColor = light ? "rgba(17,17,20,0.1)" : "rgba(0,0,0,0.68)";
         ctx.shadowBlur = 54;
@@ -488,14 +490,14 @@
         ctx.fill();
         ctx.restore();
 
-        // Cahaya atmosfer dalam kartu (mengikuti FX mode agar rasio besar 9:16 tetap kaya dan tidak polos)
+        // Cahaya atmosfer & gelombang dalam kartu
         ctx.save();
         drawRoundRect(ctx, cardX, cardY, cardW, cardH, 38);
         ctx.clip();
 
         if (fxMode !== "off") {
-            const glowCenterY = isTall ? height * 0.4 : height * 0.36;
-            const glowRadius = fxMode === "studio" ? width * 0.72 : width * 0.56;
+            const glowCenterY = height * 0.44;
+            const glowRadius = fxMode === "studio" ? width * 0.74 : width * 0.56;
             const g1 = ctx.createRadialGradient(width * 0.5, glowCenterY, 10, width * 0.5, glowCenterY, glowRadius);
             g1.addColorStop(0, "rgba(" + waveRgb + ", " + (fxMode === "studio" ? 0.13 : 0.08) + ")");
             g1.addColorStop(1, "rgba(0,0,0,0)");
@@ -503,52 +505,53 @@
             ctx.fillRect(cardX, cardY, cardW, cardH);
         }
 
-        // Artwork gelombang mengikuti pengaturan waveStyle pengguna
-        const waveY = isTall ? height * 0.255 : isSquare ? 205 : 255;
-        const waveAmpScale = isTall ? 1.38 : isSquare ? 0.78 : 1.05;
-        if (waveStyle === "pulse") {
-            for (let r = 0; r < (isTall ? 6 : 5); r++) {
+        if (exportElements.wave) {
+            const waveY = isTall ? height * 0.22 : isSquare ? 190 : 235;
+            const waveAmpScale = isTall ? 1.35 : isSquare ? 0.78 : 1.02;
+            if (waveStyle === "pulse") {
+                for (let r = 0; r < (isTall ? 6 : 5); r++) {
+                    ctx.beginPath();
+                    ctx.arc(width * 0.5, waveY, (56 + r * 42) * waveAmpScale, 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(" + waveRgb + ", " + (0.14 - r * 0.02).toFixed(3) + ")";
+                    ctx.lineWidth = r === 0 ? 2.2 : 1.2;
+                    ctx.stroke();
+                }
+            } else if (waveStyle === "line") {
                 ctx.beginPath();
-                ctx.arc(width * 0.5, waveY, (58 + r * 44) * waveAmpScale, 0, Math.PI * 2);
-                ctx.strokeStyle = "rgba(" + waveRgb + ", " + (0.14 - r * 0.02).toFixed(3) + ")";
-                ctx.lineWidth = r === 0 ? 2.2 : 1.2;
-                ctx.stroke();
-            }
-        } else if (waveStyle === "line") {
-            ctx.beginPath();
-            for (let x = cardX; x <= cardX + cardW; x += 12) {
-                const t = (x - cardX) / cardW;
-                const env = Math.pow(Math.sin(t * Math.PI), 1.1);
-                const wy = waveY + Math.sin(t * Math.PI * 5.2) * 38 * waveAmpScale * env;
-                if (x === cardX) ctx.moveTo(x, wy);
-                else ctx.lineTo(x, wy);
-            }
-            ctx.strokeStyle = "rgba(" + waveRgb + ", 0.24)";
-            ctx.lineWidth = 2.6;
-            ctx.stroke();
-        } else {
-            const isOcean = waveStyle === "wave";
-            const count = isOcean ? 4 : 11;
-            for (let s = 0; s < count; s++) {
-                const norm = s / Math.max(1, count - 1) - 0.5;
-                ctx.beginPath();
-                for (let x = cardX; x <= cardX + cardW; x += 14) {
+                for (let x = cardX; x <= cardX + cardW; x += 12) {
                     const t = (x - cardX) / cardW;
-                    const env = Math.pow(Math.sin(t * Math.PI), isOcean ? 0.75 : 1.15);
-                    const wy =
-                        waveY +
-                        norm * (isOcean ? 74 : 96) * waveAmpScale * env +
-                        Math.sin(t * Math.PI * (isOcean ? 2.4 + s * 0.4 : 1.8 + s * 0.14) + s * 0.45) *
-                            34 *
-                            waveAmpScale *
-                            env;
+                    const env = Math.pow(Math.sin(t * Math.PI), 1.1);
+                    const wy = waveY + Math.sin(t * Math.PI * 5.2) * 38 * waveAmpScale * env;
                     if (x === cardX) ctx.moveTo(x, wy);
                     else ctx.lineTo(x, wy);
                 }
-                const alpha = 0.05 + (1 - Math.abs(norm) * 1.7) * 0.13;
-                ctx.strokeStyle = "rgba(" + waveRgb + ", " + alpha.toFixed(3) + ")";
-                ctx.lineWidth = s === Math.floor(count / 2) ? 2.1 : 1.15;
+                ctx.strokeStyle = "rgba(" + waveRgb + ", 0.24)";
+                ctx.lineWidth = 2.6;
                 ctx.stroke();
+            } else {
+                const isOcean = waveStyle === "wave";
+                const count = isOcean ? 4 : 11;
+                for (let s = 0; s < count; s++) {
+                    const norm = s / Math.max(1, count - 1) - 0.5;
+                    ctx.beginPath();
+                    for (let x = cardX; x <= cardX + cardW; x += 14) {
+                        const t = (x - cardX) / cardW;
+                        const env = Math.pow(Math.sin(t * Math.PI), isOcean ? 0.75 : 1.15);
+                        const wy =
+                            waveY +
+                            norm * (isOcean ? 74 : 96) * waveAmpScale * env +
+                            Math.sin(t * Math.PI * (isOcean ? 2.4 + s * 0.4 : 1.8 + s * 0.14) + s * 0.45) *
+                                34 *
+                                waveAmpScale *
+                                env;
+                        if (x === cardX) ctx.moveTo(x, wy);
+                        else ctx.lineTo(x, wy);
+                    }
+                    const alpha = 0.05 + (1 - Math.abs(norm) * 1.7) * 0.13;
+                    ctx.strokeStyle = "rgba(" + waveRgb + ", " + alpha.toFixed(3) + ")";
+                    ctx.lineWidth = s === Math.floor(count / 2) ? 2.1 : 1.15;
+                    ctx.stroke();
+                }
             }
         }
         ctx.restore();
@@ -570,79 +573,93 @@
         const codeW = ctx.measureText(codeText).width;
         ctx.fillText(codeText, width - pad - codeW, headY);
 
-        let curY = headY + (isSquare ? 46 : 58);
         if (msg.category_label) {
+            const catY = headY + (isSquare ? 44 : 56);
             const catText = msg.category_label.toUpperCase();
             ctx.font = "600 17px 'JetBrains Mono', monospace";
             const cw = ctx.measureText(catText).width + 34;
-            drawRoundRect(ctx, pad, curY - 26, cw, 36, 18);
+            drawRoundRect(ctx, pad, catY - 26, cw, 36, 18);
             ctx.fillStyle = light ? "rgba(17,17,20,0.07)" : "rgba(255,255,255,0.1)";
             ctx.fill();
             ctx.fillStyle = fgPrimary;
-            ctx.fillText(catText, pad + 17, curY - 2);
+            ctx.fillText(catText, pad + 17, catY - 2);
         }
 
-        // === KONTEN TENGAH (Terdistribusi seimbang agar rasio besar seperti 9:16 tidak kosong!) ===
+        // === GRUP FOKAL TENGAH (Penerima + Pesan + KARTU LAGU jadi satu kesatuan ter-highlight!) ===
         const footerTopY = cardY + cardH - footerAreaH;
-        const songTopY = hasSong ? footerTopY - songBoxH - (isTall ? 44 : 30) : footerTopY - 24;
         const centerStartY = cardY + headerAreaH;
-        const centerEndY = songTopY - 24;
+        const centerEndY = footerTopY - 28;
         const recFontSize = isTall ? 72 : isSquare ? 52 : 62;
-        const recBlockH = 30 + recFontSize + 36;
-        const quoteBlockH = contentLines.length ? 46 + contentLines.length * lineHeight : 0;
-        const totalMidH = recBlockH + quoteBlockH;
+        const recBlockH = 34 + recFontSize + 36;
+        const quoteBlockH = contentLines.length ? 54 + contentLines.length * lineHeight : 0;
+        const totalGroupH = recBlockH + quoteBlockH + (hasSong ? songGap + songBoxH : 0);
 
-        let midY = centerStartY + Math.max(0, (centerEndY - centerStartY - totalMidH) * (isTall ? 0.44 : 0.36));
+        let midY = centerStartY + Math.max(0, (centerEndY - centerStartY - totalGroupH) * (isTall ? 0.45 : 0.4));
 
-        // Label UNTUK kontras tinggi
+        // Teks dengan perataan Kiri atau Tengah
+        ctx.save();
+        ctx.textAlign = isCentered ? "center" : "left";
+        const anchorX = isCentered ? width * 0.5 : pad;
+
         ctx.font = "700 " + (isTall ? 24 : 21) + "px 'JetBrains Mono', monospace";
         ctx.fillStyle = fgSecondary;
-        ctx.fillText("UNTUK", pad, midY);
+        ctx.fillText("UNTUK", anchorX, midY);
 
         midY += recFontSize + 8;
         ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', sans-serif";
         ctx.fillStyle = fgPrimary;
         const recName = msg.recipient_name || "Tanpa Nama";
         const displayRec = recName.length > 26 ? recName.slice(0, 25) + "…" : recName;
-        ctx.fillText(displayRec, pad, midY);
+        ctx.fillText(displayRec, anchorX, midY);
 
-        midY += isSquare ? 30 : 40;
-        ctx.strokeStyle = fgPrimary;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(pad, midY);
-        ctx.lineTo(pad + 96, midY);
-        ctx.stroke();
-        ctx.strokeStyle = borderInner;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(pad + 106, midY);
-        ctx.lineTo(width - pad, midY);
-        ctx.stroke();
+        midY += isSquare ? 28 : 38;
+        if (isCentered) {
+            ctx.strokeStyle = fgPrimary;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(width * 0.5 - 48, midY);
+            ctx.lineTo(width * 0.5 + 48, midY);
+            ctx.stroke();
+        } else {
+            ctx.strokeStyle = fgPrimary;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pad, midY);
+            ctx.lineTo(pad + 96, midY);
+            ctx.stroke();
+            ctx.strokeStyle = borderInner;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(pad + 106, midY);
+            ctx.lineTo(width - pad, midY);
+            ctx.stroke();
+        }
 
         if (contentLines.length) {
-            midY += isSquare ? 44 : 62;
-            ctx.font = "italic 700 " + (isTall ? 104 : 84) + "px 'Lora', Georgia, serif";
+            midY += isSquare ? 42 : 58;
+            ctx.font = "italic 700 " + (isTall ? 100 : 80) + "px 'Lora', Georgia, serif";
             ctx.fillStyle = light ? "rgba(17,17,20,0.14)" : "rgba(255,255,255,0.16)";
-            ctx.fillText("“", pad - 6, midY + 14);
+            ctx.fillText("“", isCentered ? anchorX : pad - 6, midY + 14);
 
             midY += isSquare ? 26 : 36;
             ctx.font = "italic 400 " + msgFontSize + "px 'Lora', Georgia, serif";
             ctx.fillStyle = fgSecondary;
             contentLines.forEach(function (line) {
-                ctx.fillText(line, pad, midY);
+                ctx.fillText(line, anchorX, midY);
                 midY += lineHeight;
             });
         }
+        ctx.restore();
 
-        // === KARTU LAGU ===
+        // === KARTU LAGU (Tepat di bawah pesan, ikut ter-highlight di rasio 9:16!) ===
         if (hasSong) {
+            const songTopY = Math.min(centerEndY - songBoxH, midY + songGap - 16);
             ctx.save();
-            ctx.shadowColor = light ? "rgba(17,17,20,0.06)" : "rgba(0,0,0,0.46)";
-            ctx.shadowBlur = 22;
-            ctx.shadowOffsetY = 8;
-            drawRoundRect(ctx, pad, songTopY, innerW, songBoxH, 24);
-            ctx.fillStyle = light ? "#f2f1ec" : "#18181d";
+            ctx.shadowColor = light ? "rgba(17,17,20,0.08)" : "rgba(0,0,0,0.55)";
+            ctx.shadowBlur = 28;
+            ctx.shadowOffsetY = 10;
+            drawRoundRect(ctx, pad, songTopY, innerW, songBoxH, 26);
+            ctx.fillStyle = light ? "#f1f0ea" : "#1a1a21";
             ctx.fill();
             ctx.restore();
 
@@ -676,19 +693,19 @@
             const textX = artX + artSize + 26;
             ctx.font = "600 14px 'JetBrains Mono', monospace";
             ctx.fillStyle = fgMuted;
-            ctx.fillText("SOUNDTRACK", textX, songTopY + Math.round(songBoxH * 0.29));
+            ctx.fillText("SOUNDTRACK", textX, songTopY + Math.round(songBoxH * 0.28));
 
-            ctx.font = "700 " + (isSquare ? 26 : 30) + "px 'Plus Jakarta Sans', sans-serif";
+            ctx.font = "700 " + (isSquare ? 26 : 32) + "px 'Plus Jakarta Sans', sans-serif";
             ctx.fillStyle = fgPrimary;
             const songT = String(msg.song_title || "");
-            ctx.fillText(songT.length > 28 ? songT.slice(0, 27) + "…" : songT, textX, songTopY + Math.round(songBoxH * 0.55));
+            ctx.fillText(songT.length > 26 ? songT.slice(0, 25) + "…" : songT, textX, songTopY + Math.round(songBoxH * 0.55));
 
-            ctx.font = "400 " + (isSquare ? 20 : 23) + "px 'Plus Jakarta Sans', sans-serif";
+            ctx.font = "400 " + (isSquare ? 20 : 24) + "px 'Plus Jakarta Sans', sans-serif";
             ctx.fillStyle = fgMuted;
             const songA = String(msg.song_artist || "");
-            ctx.fillText(songA.length > 34 ? songA.slice(0, 33) + "…" : songA, textX, songTopY + Math.round(songBoxH * 0.77));
+            ctx.fillText(songA.length > 32 ? songA.slice(0, 31) + "…" : songA, textX, songTopY + Math.round(songBoxH * 0.77));
 
-            const eqHeights = [14, 28, 20, 34, 16];
+            const eqHeights = [14, 30, 20, 38, 16];
             eqHeights.forEach(function (eh, idx) {
                 const ex = pad + innerW - 58 + idx * 9;
                 drawRoundRect(ctx, ex, songTopY + songBoxH / 2 - eh / 2, 4, eh, 2);
@@ -697,32 +714,40 @@
             });
         }
 
-        // === FOOTER MINIMALIS & JELAS ===
-        ctx.strokeStyle = borderInner;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(pad, footerTopY);
-        ctx.lineTo(width - pad, footerTopY);
-        ctx.stroke();
+        // === FOOTER MINIMALIS ===
+        if (exportElements.link || exportElements.date) {
+            ctx.strokeStyle = borderInner;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(pad, footerTopY);
+            ctx.lineTo(width - pad, footerTopY);
+            ctx.stroke();
 
-        const shortLink = shareUrl.replace(/^https?:\/\//, "");
-        const drawLink = shortLink.length > 48 ? shortLink.slice(0, 47) + "…" : shortLink;
+            let fy = footerTopY + 46;
+            if (exportElements.link) {
+                const shortLink = shareUrl.replace(/^https?:\/\//, "");
+                const drawLink = shortLink.length > 48 ? shortLink.slice(0, 47) + "…" : shortLink;
 
-        ctx.font = "600 15px 'JetBrains Mono', monospace";
-        ctx.fillStyle = fgMuted;
-        ctx.fillText("TAUTAN PESAN", pad, footerTopY + 46);
+                ctx.font = "600 15px 'JetBrains Mono', monospace";
+                ctx.fillStyle = fgMuted;
+                ctx.fillText("TAUTAN PESAN", pad, fy);
 
-        ctx.font = "700 " + (isTall ? 26 : 22) + "px 'JetBrains Mono', monospace";
-        ctx.fillStyle = fgPrimary;
-        ctx.fillText(drawLink, pad, footerTopY + (isTall ? 82 : 78));
+                ctx.font = "700 " + (isTall ? 25 : 22) + "px 'JetBrains Mono', monospace";
+                ctx.fillStyle = fgPrimary;
+                ctx.fillText(drawLink, pad, fy + 34);
+                fy += 74;
+            }
 
-        ctx.font = "500 17px 'JetBrains Mono', monospace";
-        ctx.fillStyle = fgMuted;
-        ctx.fillText(msg.created_at_display || "00.00 Hz", pad, footerTopY + (isTall ? 132 : 122));
+            if (exportElements.date) {
+                ctx.font = "500 17px 'JetBrains Mono', monospace";
+                ctx.fillStyle = fgMuted;
+                ctx.fillText(msg.created_at_display || "00.00 Hz", pad, fy + 6);
 
-        const rightTag = "00.00 HZ · " + currentRatio.toUpperCase();
-        const rtW = ctx.measureText(rightTag).width;
-        ctx.fillText(rightTag, width - pad - rtW, footerTopY + (isTall ? 132 : 122));
+                const rightTag = "00.00 HZ · " + currentRatio.toUpperCase();
+                const rtW = ctx.measureText(rightTag).width;
+                ctx.fillText(rightTag, width - pad - rtW, fy + 6);
+            }
+        }
 
         const dataUrl = off.toDataURL("image/png");
         const blob = await new Promise(function (resolve) {
@@ -860,6 +885,36 @@
             document.querySelectorAll(".ratio-chip").forEach(function (c) {
                 c.classList.toggle("is-active", c === chip);
             });
+            renderMessagePng().catch(function () {});
+        });
+    });
+
+    document.querySelectorAll("[data-card-theme]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+            cardThemeMode = chip.getAttribute("data-card-theme") || "auto";
+            document.querySelectorAll("[data-card-theme]").forEach(function (c) {
+                c.classList.toggle("is-active", c === chip);
+            });
+            renderMessagePng().catch(function () {});
+        });
+    });
+
+    document.querySelectorAll("[data-card-align]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+            cardAlign = chip.getAttribute("data-card-align") || "left";
+            document.querySelectorAll("[data-card-align]").forEach(function (c) {
+                c.classList.toggle("is-active", c === chip);
+            });
+            renderMessagePng().catch(function () {});
+        });
+    });
+
+    document.querySelectorAll("[data-toggle-el]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+            const key = chip.getAttribute("data-toggle-el");
+            if (!key || !(key in exportElements)) return;
+            exportElements[key] = !exportElements[key];
+            chip.classList.toggle("is-active", exportElements[key]);
             renderMessagePng().catch(function () {});
         });
     });

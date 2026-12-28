@@ -206,14 +206,45 @@
                 </button>
             </div>
 
-            <div class="export-ratio-row" role="radiogroup" aria-label="Pilih rasio gambar PNG">
-                <span class="mono-text export-ratio-label">RASIO</span>
-                <div class="export-ratio-chips">
-                    <button type="button" class="ratio-chip is-active" data-ratio="auto">Auto</button>
-                    <button type="button" class="ratio-chip" data-ratio="9:16">9:16</button>
-                    <button type="button" class="ratio-chip" data-ratio="4:5">4:5</button>
-                    <button type="button" class="ratio-chip" data-ratio="3:4">3:4</button>
-                    <button type="button" class="ratio-chip" data-ratio="1:1">1:1</button>
+            <div class="export-controls-stack">
+                <div class="export-ratio-row" role="radiogroup" aria-label="Pilih rasio gambar PNG">
+                    <span class="mono-text export-ratio-label">RASIO</span>
+                    <div class="export-ratio-chips">
+                        <button type="button" class="ratio-chip is-active" data-ratio="auto">Auto</button>
+                        <button type="button" class="ratio-chip" data-ratio="9:16">9:16</button>
+                        <button type="button" class="ratio-chip" data-ratio="4:5">4:5</button>
+                        <button type="button" class="ratio-chip" data-ratio="3:4">3:4</button>
+                        <button type="button" class="ratio-chip" data-ratio="1:1">1:1</button>
+                    </div>
+                </div>
+
+                <div class="export-ratio-row" role="radiogroup" aria-label="Pilih tema kartu PNG">
+                    <span class="mono-text export-ratio-label">TEMA</span>
+                    <div class="export-ratio-chips">
+                        <button type="button" class="export-opt-chip is-active" data-card-theme="auto">Ikut Web</button>
+                        <button type="button" class="export-opt-chip" data-card-theme="dark">Gelap</button>
+                        <button type="button" class="export-opt-chip" data-card-theme="light">Terang</button>
+                    </div>
+                </div>
+
+                <div class="export-ratio-row" role="radiogroup" aria-label="Pilih perataan teks kartu PNG">
+                    <span class="mono-text export-ratio-label">PERATAAN</span>
+                    <div class="export-ratio-chips">
+                        <button type="button" class="export-opt-chip is-active" data-card-align="left">Kiri</button>
+                        <button type="button" class="export-opt-chip" data-card-align="center">Tengah</button>
+                    </div>
+                </div>
+
+                <div class="export-ratio-row" role="group" aria-label="Pilih elemen pada gambar PNG">
+                    <span class="mono-text export-ratio-label">ELEMEN</span>
+                    <div class="export-ratio-chips">
+                        <button type="button" class="export-toggle-chip is-active" data-toggle-el="wave">Wave</button>
+                        {% if message.has_song %}
+                            <button type="button" class="export-toggle-chip is-active" data-toggle-el="song">Musik</button>
+                        {% endif %}
+                        <button type="button" class="export-toggle-chip is-active" data-toggle-el="link">Tautan</button>
+                        <button type="button" class="export-toggle-chip is-active" data-toggle-el="date">Tanggal</button>
+                    </div>
                 </div>
             </div>
 
