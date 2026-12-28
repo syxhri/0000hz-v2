@@ -78,7 +78,12 @@ def _search_deezer(query: str, page: int, limit: int) -> dict:
             "album": (album_obj.get("title") or "").strip(),
             "artwork": artwork,
             "previewUrl": preview_url,
-            "audioProxyUrl": f"/api/audio-proxy?url={quote(preview_url, safe='')}" if preview_url else "",
+            "audioProxyUrl": (
+                f"/api/audio-proxy?url={quote(preview_url, safe='')}"
+                f"&title={quote(title, safe='')}&artist={quote(artist, safe='')}"
+                if preview_url
+                else ""
+            ),
             "appleMusicUrl": links["apple_music_url"],
             "spotifyUrl": links["spotify_url"],
             "ytMusicUrl": links["yt_music_url"],
@@ -131,7 +136,12 @@ def _search_itunes(query: str, page: int, limit: int) -> dict:
             "album": (item.get("collectionName") or "").strip(),
             "artwork": _upgrade_artwork(item.get("artworkUrl100") or ""),
             "previewUrl": preview_url,
-            "audioProxyUrl": f"/api/audio-proxy?url={quote(preview_url, safe='')}" if preview_url else "",
+            "audioProxyUrl": (
+                f"/api/audio-proxy?url={quote(preview_url, safe='')}"
+                f"&title={quote(title, safe='')}&artist={quote(artist, safe='')}"
+                if preview_url
+                else ""
+            ),
             "appleMusicUrl": links["apple_music_url"],
             "spotifyUrl": links["spotify_url"],
             "ytMusicUrl": links["yt_music_url"],
@@ -151,13 +161,29 @@ def _search_itunes(query: str, page: int, limit: int) -> dict:
     }
 
 
+def find_fresh_preview_url(title: str, artist: str) -> str:
+    """Mencari URL preview permanen terbaru dari iTunes untuk mengganti link 403/kedaluwarsa."""
+    term = f"{(title or '').strip()} {(artist or '').strip()}".strip()
+    if len(term) < 2:
+        return ""
+    try:
+        res = _search_itunes(term, page=1, limit=5)
+        for item in res.get("results", []):
+            p = (item.get("previewUrl") or "").strip()
+            if p:
+                return p
+    except requests.RequestException:
+        pass
+    return ""
+
+
 def search_songs_paginated(
     query: str,
     page: int = 1,
     limit: int = 10,
     source: str = "auto",
 ) -> dict:
-    """Mencari lagu dengan pagination menggunakan Deezer (utama) dan iTunes (fallback)."""
+    """Mencari lagu dengan pagination: utamakan iTunes (preview permanen bebas 403) + fallback Deezer."""
     cleaned = (query or "").strip()
     page = max(1, min(20, int(page or 1)))
     limit = max(1, min(20, int(limit or 10)))
@@ -178,15 +204,15 @@ def search_songs_paginated(
     if preferred == "deezer":
         return _search_deezer(cleaned, page, limit)
 
-    # Mode auto: utamakan Deezer untuk akurasi katalog & pagination, fallback ke iTunes bila gagal/kosong
+    # Mode auto: utamakan iTunes agar preview URL permanen (tidak kena token kedaluwarsa / 403 Deezer)
     try:
-        dz = _search_deezer(cleaned, page, limit)
-        if dz["results"] or page > 1:
-            return dz
+        it = _search_itunes(cleaned, page, limit)
+        if it["results"] or page > 1:
+            return it
     except requests.RequestException:
         pass
 
-    return _search_itunes(cleaned, page, limit)
+    return _search_deezer(cleaned, page, limit)
 
 
 def search_songs(query: str) -> list[dict[str, str]]:

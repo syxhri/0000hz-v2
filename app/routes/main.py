@@ -25,7 +25,7 @@ from app.db import (
     suggest_recipients,
 )
 from app.giphy import is_allowed_giphy_url, search_gifs_paginated
-from app.itunes import search_songs_paginated
+from app.itunes import find_fresh_preview_url, search_songs_paginated
 from app.security import (
     extract_sender_metadata,
     is_allowed_audio_preview_url,
@@ -351,12 +351,21 @@ def api_suggest_recipients():
 
 @main_bp.route("/api/audio-proxy")
 def api_audio_proxy():
-    """Proxy stream audio preview same-origin (Deezer/iTunes) agar Web Audio API bisa membaca beat & boost volume."""
+    """Proxy stream audio preview same-origin (iTunes/Deezer) dengan auto-refresh jika kena 403/expired."""
     target_url = (request.args.get("url") or "").strip()
+    fallback_title = (request.args.get("title") or "").strip()[:120]
+    fallback_artist = (request.args.get("artist") or "").strip()[:120]
+
     if not is_allowed_audio_preview_url(target_url):
         return jsonify({"error": "URL audio tidak diizinkan."}), 400
 
-    upstream_headers = {"User-Agent": "0000hz-audio-proxy/1.1"}
+    upstream_headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        ),
+        "Accept": "audio/*,*/*;q=0.9",
+    }
     range_header = request.headers.get("Range")
     if range_header:
         upstream_headers["Range"] = range_header
@@ -369,11 +378,31 @@ def api_audio_proxy():
             timeout=10,
         )
     except requests.RequestException:
+        upstream = None
+
+    # Auto-refresh ke URL preview iTunes permanen bila link lama (mis. Deezer) 403/404/410
+    if (upstream is None or upstream.status_code in (403, 404, 410)) and (fallback_title or fallback_artist):
+        if upstream is not None:
+            upstream.close()
+        fresh_url = find_fresh_preview_url(fallback_title, fallback_artist)
+        if fresh_url and is_allowed_audio_preview_url(fresh_url):
+            try:
+                upstream = requests.get(
+                    fresh_url,
+                    headers=upstream_headers,
+                    stream=True,
+                    timeout=10,
+                )
+            except requests.RequestException:
+                upstream = None
+
+    if upstream is None:
         return jsonify({"error": "Gagal memuat audio preview."}), 502
 
     if upstream.status_code not in (200, 206):
+        status_code = upstream.status_code
         upstream.close()
-        return jsonify({"error": "Audio preview tidak tersedia."}), upstream.status_code
+        return jsonify({"error": "Audio preview tidak tersedia."}), status_code
 
     def generate():
         try:
@@ -391,7 +420,7 @@ def api_audio_proxy():
         if key in upstream.headers:
             resp_headers[key] = upstream.headers[key]
 
-    content_type = upstream.headers.get("Content-Type", "audio/mpeg")
+    content_type = upstream.headers.get("Content-Type", "audio/mp4")
     return Response(
         stream_with_context(generate()),
         status=upstream.status_code,

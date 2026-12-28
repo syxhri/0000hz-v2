@@ -329,12 +329,17 @@ def ensure_db_initialized() -> None:
         _db_initialized = True
 
 
-def _build_audio_proxy_url(preview_url: str) -> str:
-    """Mengubah URL preview iTunes menjadi URL same-origin proxy untuk Web Audio API."""
+def _build_audio_proxy_url(preview_url: str, title: str = "", artist: str = "") -> str:
+    """Mengubah URL preview menjadi URL same-origin proxy dengan fallback auto-refresh."""
     if not preview_url:
         return ""
     if is_allowed_audio_preview_url(preview_url):
-        return f"/api/audio-proxy?url={quote(preview_url, safe='')}"
+        base = f"/api/audio-proxy?url={quote(preview_url, safe='')}"
+        if title:
+            base += f"&title={quote(title, safe='')}"
+        if artist:
+            base += f"&artist={quote(artist, safe='')}"
+        return base
     return preview_url
 
 
@@ -445,7 +450,7 @@ def serialize_message_for_public(
         "song_artist": song_artist,
         "song_artwork": sanitize_http_url(row.get("song_artwork") or "") if has_song else "",
         "song_preview_url": preview_url,
-        "audio_proxy_url": _build_audio_proxy_url(preview_url),
+        "audio_proxy_url": _build_audio_proxy_url(preview_url, song_title, song_artist),
         "apple_music_url": links["apple_music_url"],
         "spotify_url": links["spotify_url"],
         "yt_music_url": links["yt_music_url"],
