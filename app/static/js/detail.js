@@ -577,11 +577,34 @@
         }
     }
 
+    let renderEmojiFontPromise = null;
+    function ensureRenderEmojiFont() {
+        if (renderEmojiFontPromise) return renderEmojiFontPromise;
+        if (typeof FontFace === "undefined" || !document.fonts) {
+            renderEmojiFontPromise = Promise.resolve(false);
+            return renderEmojiFontPromise;
+        }
+        renderEmojiFontPromise = (async function () {
+            try {
+                const face = new FontFace(
+                    "ZeroHzAppleEmoji",
+                    "url('/static/fonts/AppleColorEmoji.ttf')"
+                );
+                const loaded = await face.load();
+                document.fonts.add(loaded);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        })();
+        return renderEmojiFontPromise;
+    }
+
     function getMessageFontCss(fontSize) {
         if (customFontFamily) {
-            return "400 " + fontSize + "px '" + customFontFamily + "', 'Lora', 'Apple Color Emoji', Georgia, serif";
+            return "400 " + fontSize + "px '" + customFontFamily + "', 'Lora', 'ZeroHzAppleEmoji', 'Apple Color Emoji', Georgia, serif";
         }
-        return "400 " + fontSize + "px 'Lora', 'Apple Color Emoji', Georgia, serif";
+        return "400 " + fontSize + "px 'Lora', 'ZeroHzAppleEmoji', 'Apple Color Emoji', Georgia, serif";
     }
 
     function isValidHex(val) {
@@ -662,6 +685,12 @@
         const fxMode = document.documentElement.getAttribute("data-fx-mode") || "aura";
         const waveStyle = document.documentElement.getAttribute("data-wave-style") || "silk";
         const width = 1080;
+
+        // Muat font emoji Apple khusus hanya saat render gambar/video (lazy)
+        await Promise.race([
+            ensureRenderEmojiFont(),
+            new Promise(function (r) { window.setTimeout(r, 8000); }),
+        ]);
 
         if (document.fonts && document.fonts.ready) {
             try {
@@ -986,7 +1015,7 @@
                 ctx.fillText("UNTUK", anchorX, midY);
 
                 const nameY = midY + recFontSize + 10;
-                ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', sans-serif";
+                ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', 'ZeroHzAppleEmoji', 'Apple Color Emoji', sans-serif";
                 ctx.fillStyle = fgPrimary;
                 const recName = msg.recipient_name || "Tanpa Nama";
                 const displayRec = recName.length > 26 ? recName.slice(0, 25) + "…" : recName;
@@ -1110,12 +1139,12 @@
                 ctx.fillStyle = fgMuted;
                 ctx.fillText("SOUNDTRACK", textX, songTopY + Math.round(songBoxH * 0.28));
 
-                ctx.font = "700 " + (isSquare ? 27 : isTall ? 40 : 32) + "px 'Plus Jakarta Sans', sans-serif";
+                ctx.font = "700 " + (isSquare ? 27 : isTall ? 40 : 32) + "px 'Plus Jakarta Sans', 'ZeroHzAppleEmoji', 'Apple Color Emoji', sans-serif";
                 ctx.fillStyle = fgPrimary;
                 const songT = String(msg.song_title || "");
                 ctx.fillText(songT.length > 24 ? songT.slice(0, 23) + "…" : songT, textX, songTopY + Math.round(songBoxH * 0.56));
 
-                ctx.font = "400 " + (isSquare ? 21 : isTall ? 29 : 24) + "px 'Plus Jakarta Sans', sans-serif";
+                ctx.font = "400 " + (isSquare ? 21 : isTall ? 29 : 24) + "px 'Plus Jakarta Sans', 'ZeroHzAppleEmoji', 'Apple Color Emoji', sans-serif";
                 ctx.fillStyle = fgMuted;
                 const songA = String(msg.song_artist || "");
                 ctx.fillText(songA.length > 30 ? songA.slice(0, 29) + "…" : songA, textX, songTopY + Math.round(songBoxH * 0.78));

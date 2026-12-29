@@ -220,8 +220,6 @@
     let currentFallbackUrl = null;
     let usedFallback = false;
     let currentTitle = "";
-    let currentClipStart = 0;
-    let currentClipDuration = 30;
     let audioState = "idle"; // "idle" | "playing" | "paused"
 
     const waveStateLabel = document.getElementById("wave-state-label");
@@ -288,20 +286,10 @@
 
     function syncAllTrackUI() {
         const activeEl = getActiveAudio();
-        const relTime = Math.max(0, activeEl.currentTime - currentClipStart);
-        const effDur =
+        const pct =
             activeEl.duration && Number.isFinite(activeEl.duration)
-                ? Math.min(currentClipDuration, Math.max(1, activeEl.duration - currentClipStart))
-                : currentClipDuration;
-        const pct = Math.min(100, (relTime / Math.max(1, effDur)) * 100);
-
-        // Hentikan otomatis tepat di akhir bagian lagu yang dipilih pengirim
-        if (audioState === "playing" && activeEl.currentTime >= currentClipStart + currentClipDuration) {
-            stopBothAudio();
-            activeEl.currentTime = currentClipStart;
-            resetAudioState();
-            return;
-        }
+                ? Math.min(100, (activeEl.currentTime / activeEl.duration) * 100)
+                : 0;
 
         document.querySelectorAll(".preview-btn").forEach(function (btn) {
             const btnKey = getTrackKeyFromButton(btn);
@@ -426,25 +414,12 @@
         currentFallbackUrl = fallbackUrl;
         usedFallback = false;
         currentTitle = title;
-        currentClipStart = Math.max(0, Math.min(25, parseFloat(btn.getAttribute("data-clip-start") || "0") || 0));
-        currentClipDuration = Math.max(5, Math.min(30, parseFloat(btn.getAttribute("data-clip-duration") || "30") || 30));
         audioState = "playing";
-
-        const seekToClipStart = function (el) {
-            if (currentClipStart > 0) {
-                const applySeek = function () {
-                    try { el.currentTime = currentClipStart; } catch (_) {}
-                };
-                if (el.readyState >= 1) applySeek();
-                else el.addEventListener("loadedmetadata", applySeek, { once: true });
-            }
-        };
 
         const isSameOrigin = url.startsWith("/") || url.startsWith(window.location.origin);
         if (isSameOrigin) {
             ensureWebAudio();
             audio.src = url;
-            seekToClipStart(audio);
             syncAllTrackUI();
             audio.play().catch(function () {
                 playViaFallback();
@@ -452,7 +427,6 @@
         } else {
             usedFallback = true;
             fallbackAudio.src = url;
-            seekToClipStart(fallbackAudio);
             syncAllTrackUI();
             fallbackAudio.play().catch(resetAudioState);
         }
@@ -521,25 +495,6 @@
                 fallbackAudio.currentTime = 0;
             } catch (_) {}
             resetAudioState();
-        },
-        playClip: function (url, fallbackUrl, title, startSec, durSec) {
-            stopBothAudio();
-            currentKey = "clip-preview";
-            currentUrl = url;
-            currentFallbackUrl = fallbackUrl || "";
-            usedFallback = false;
-            currentTitle = title || "";
-            currentClipStart = Math.max(0, Math.min(25, Number(startSec) || 0));
-            currentClipDuration = Math.max(5, Math.min(30, Number(durSec) || 30));
-            audioState = "playing";
-            ensureWebAudio();
-            audio.src = url;
-            const apply = function () {
-                try { audio.currentTime = currentClipStart; } catch (_) {}
-            };
-            audio.addEventListener("loadedmetadata", apply, { once: true });
-            audio.play().catch(playViaFallback);
-            syncAllTrackUI();
         },
         sync: syncAllTrackUI,
     };

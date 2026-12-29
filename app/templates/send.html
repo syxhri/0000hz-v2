@@ -138,23 +138,6 @@
                     <p class="song-artist" id="selected-song-artist">{{ form_data.get('song_artist', '') }}</p>
                 </div>
             </div>
-
-            <!-- Pilih Bagian & Durasi Lagu (Trim Preview) -->
-            <div class="clip-trim-controls" id="clip-trim-controls">
-                <div class="clip-slider-row">
-                    <label for="song_clip_start" class="mono-text color-field-label">
-                        Mulai <strong id="clip-start-val">{{ form_data.get('song_clip_start', '0') }} dtk</strong>
-                    </label>
-                    <input type="range" id="song_clip_start" name="song_clip_start" min="0" max="25" step="1" value="{{ form_data.get('song_clip_start', '0') }}">
-                </div>
-                <div class="clip-slider-row">
-                    <label for="song_clip_duration" class="mono-text color-field-label">
-                        Durasi <strong id="clip-dur-val">{{ form_data.get('song_clip_duration', '30') }} dtk</strong>
-                    </label>
-                    <input type="range" id="song_clip_duration" name="song_clip_duration" min="5" max="30" step="1" value="{{ form_data.get('song_clip_duration', '30') }}">
-                </div>
-                <button type="button" class="btn-ghost btn-sm mono-text" id="test-clip-btn">Putar Potongan</button>
-            </div>
         </div>
 
         <div id="song-search-status" class="search-status mono-text" aria-live="polite"></div>

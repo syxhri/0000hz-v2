@@ -240,16 +240,6 @@ def send_message():
     song_preview_url = (request.form.get("song_preview_url") or "").strip()[:500]
     song_apple_url = (request.form.get("song_apple_url") or "").strip()[:500]
     song_explicit = request.form.get("song_explicit") == "1"
-    try:
-        song_clip_start = max(0.0, min(25.0, float(request.form.get("song_clip_start") or 0)))
-    except ValueError:
-        song_clip_start = 0.0
-    try:
-        song_clip_duration = max(5.0, min(30.0, float(request.form.get("song_clip_duration") or 30)))
-    except ValueError:
-        song_clip_duration = 30.0
-    if song_clip_start + song_clip_duration > 30.0:
-        song_clip_duration = max(5.0, 30.0 - song_clip_start)
 
     gif_url = (request.form.get("gif_url") or "").strip()[:500]
     gif_title = (request.form.get("gif_title") or "").strip()[:120]
@@ -276,8 +266,6 @@ def send_message():
         "song_preview_url": song_preview_url,
         "song_apple_url": song_apple_url,
         "song_explicit": "1" if song_explicit else "0",
-        "song_clip_start": str(int(round(song_clip_start))),
-        "song_clip_duration": str(int(round(song_clip_duration))),
         "gif_url": gif_url,
         "gif_title": gif_title,
         "allow_replies": allow_replies,
@@ -359,8 +347,6 @@ def send_message():
         song_preview_url=song_preview_url,
         song_apple_url=song_apple_url,
         song_explicit=song_explicit,
-        song_clip_start=song_clip_start,
-        song_clip_duration=song_clip_duration,
         gif_url=gif_url,
         gif_title=gif_title,
         sender_ip=sender_meta["sender_ip"],

@@ -6,6 +6,20 @@
     <div class="card-spotlight" aria-hidden="true"></div>
 
     <!-- Header kartu: kode unik, kategori, dan label -->
+    <a href="{{ url_for('main.view_message', public_id=msg.public_id) }}" class="list-thumb-link" tabindex="-1" aria-hidden="true">
+        <div class="list-thumb-wrap">
+            {% if not msg.is_locked and not msg.is_concealed and msg.song_artwork %}
+                <img src="{{ msg.song_artwork }}" alt="" class="list-thumb-img" loading="lazy" width="44" height="44">
+            {% elif not msg.is_locked and not msg.is_concealed and msg.has_gif %}
+                <img src="{{ msg.gif_url }}" alt="" class="list-thumb-img" loading="lazy" width="44" height="44">
+            {% elif msg.is_locked %}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+            {% else %}
+                <span class="vinyl-dot"></span>
+            {% endif %}
+        </div>
+    </a>
+
     <div class="cassette-head mono-text">
         <span class="tape-code">{{ msg.public_id | upper }} · {{ msg.channel_code }}</span>
         <div class="cassette-badges">
@@ -105,14 +119,12 @@
                                         data-fallback-url="{{ msg.song_preview_url }}"
                                         data-message-id="{{ msg.public_id }}"
                                         data-song-title="{{ msg.song_title }}"
-                                        data-clip-start="{{ msg.song_clip_start | default(0) }}"
-                                        data-clip-duration="{{ msg.song_clip_duration | default(30) }}"
                                         aria-label="Putar atau jeda preview {{ msg.song_title }}"
                                         title="Putar / Jeda preview">
                                     <span class="preview-icon" aria-hidden="true">
                                         <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
                                     </span>
-                                    <span class="preview-label">{{ (msg.song_clip_duration | default(30)) | int }} dtk</span>
+                                    <span class="preview-label">30 dtk</span>
                                 </button>
                             {% endif %}
                         </div>
