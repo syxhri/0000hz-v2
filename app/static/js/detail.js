@@ -577,34 +577,155 @@
         }
     }
 
-    let renderEmojiFontPromise = null;
-    function ensureRenderEmojiFont() {
-        if (renderEmojiFontPromise) return renderEmojiFontPromise;
-        if (typeof FontFace === "undefined" || !document.fonts) {
-            renderEmojiFontPromise = Promise.resolve(false);
-            return renderEmojiFontPromise;
+    // =========================================================================
+    // Apple Emoji Sprite Renderer (Khusus Export PNG & Video)
+    // Menggambar emoji Apple iOS sebagai PNG via ctx.drawImage sehingga
+    // 100% akurat di Windows, Android, Linux, macOS, dan iOS (karena
+    // AppleColorEmoji.ttf memakai tabel bitmap sbix yang ditolak DirectWrite/Skia).
+    // =========================================================================
+    const APPLE_EMOJI_CDN = "https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/";
+    const appleEmojiCache = new Map();
+    const EMOJI_SEQ_RE = (function () {
+        try {
+            return new RegExp(
+                "(?:\\p{Regional_Indicator}{2})|(?:[0-9#*]\\ufe0f?\\u20e3)|(?:\\p{Extended_Pictographic}(?:\\ufe0f|\\u200d\\p{Extended_Pictographic}|\\p{Emoji_Modifier})*)",
+                "gu"
+            );
+        } catch (_) {
+            return null;
         }
-        renderEmojiFontPromise = (async function () {
-            try {
-                const face = new FontFace(
-                    "ZeroHzAppleEmoji",
-                    "url('/static/fonts/AppleColorEmoji.ttf')"
-                );
-                const loaded = await face.load();
-                document.fonts.add(loaded);
-                return true;
-            } catch (_) {
-                return false;
+    })();
+
+    function emojiToCodepoints(emoji, stripFe0f) {
+        const cps = [];
+        for (const ch of emoji) {
+            const cp = ch.codePointAt(0);
+            if (stripFe0f && cp === 0xfe0f) continue;
+            cps.push(cp.toString(16));
+        }
+        return cps.join("-");
+    }
+
+    function loadSingleEmojiUrl(url) {
+        return new Promise(function (resolve) {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = function () { resolve(img); };
+            img.onerror = function () { resolve(null); };
+            img.src = url;
+        });
+    }
+
+    function loadAppleEmojiImage(emoji) {
+        if (appleEmojiCache.has(emoji)) {
+            return Promise.resolve(appleEmojiCache.get(emoji));
+        }
+        const primary = emojiToCodepoints(emoji, false);
+        const stripped = emojiToCodepoints(emoji, true);
+        return (async function () {
+            let img = await loadSingleEmojiUrl(APPLE_EMOJI_CDN + primary + ".png");
+            if (!img && stripped !== primary) {
+                img = await loadSingleEmojiUrl(APPLE_EMOJI_CDN + stripped + ".png");
             }
+            if (!img && !primary.includes("fe0f") && primary.indexOf("-") === -1) {
+                img = await loadSingleEmojiUrl(APPLE_EMOJI_CDN + primary + "-fe0f.png");
+            }
+            appleEmojiCache.set(emoji, img || null);
+            return img || null;
         })();
-        return renderEmojiFontPromise;
+    }
+
+    function preloadAppleEmojisForTexts(texts) {
+        if (!EMOJI_SEQ_RE) return Promise.resolve();
+        const unique = new Set();
+        texts.forEach(function (t) {
+            const s = String(t || "");
+            EMOJI_SEQ_RE.lastIndex = 0;
+            let m;
+            while ((m = EMOJI_SEQ_RE.exec(s)) !== null) {
+                unique.add(m[0]);
+            }
+        });
+        if (!unique.size) return Promise.resolve();
+        return Promise.all(Array.from(unique).map(loadAppleEmojiImage));
+    }
+
+    function splitEmojiSegments(text) {
+        const s = String(text || "");
+        if (!EMOJI_SEQ_RE || !s) return [{ type: "text", value: s }];
+        const segs = [];
+        let last = 0;
+        EMOJI_SEQ_RE.lastIndex = 0;
+        let m;
+        while ((m = EMOJI_SEQ_RE.exec(s)) !== null) {
+            if (m.index > last) {
+                segs.push({ type: "text", value: s.slice(last, m.index) });
+            }
+            segs.push({ type: "emoji", value: m[0] });
+            last = m.index + m[0].length;
+        }
+        if (last < s.length) {
+            segs.push({ type: "text", value: s.slice(last) });
+        }
+        return segs;
+    }
+
+    function measureTextWithEmoji(ctx, text, fontSize) {
+        const segs = splitEmojiSegments(text);
+        if (segs.length === 1 && segs[0].type === "text") {
+            return ctx.measureText(text).width;
+        }
+        const emojiSize = fontSize * 1.06;
+        const pad = Math.max(1, fontSize * 0.05);
+        let w = 0;
+        for (let i = 0; i < segs.length; i++) {
+            const seg = segs[i];
+            if (seg.type === "emoji" && appleEmojiCache.get(seg.value)) {
+                w += emojiSize + pad * 2;
+            } else {
+                w += ctx.measureText(seg.value).width;
+            }
+        }
+        return w;
+    }
+
+    function drawTextWithAppleEmoji(ctx, text, x, y, fontSize) {
+        const segs = splitEmojiSegments(text);
+        if (segs.length === 1 && segs[0].type === "text") {
+            ctx.fillText(text, x, y);
+            return;
+        }
+        const emojiSize = fontSize * 1.06;
+        const pad = Math.max(1, fontSize * 0.05);
+        const totalW = measureTextWithEmoji(ctx, text, fontSize);
+        const prevAlign = ctx.textAlign;
+        let curX = x;
+        if (prevAlign === "center") curX = x - totalW / 2;
+        else if (prevAlign === "right" || prevAlign === "end") curX = x - totalW;
+
+        ctx.save();
+        ctx.textAlign = "left";
+        for (let i = 0; i < segs.length; i++) {
+            const seg = segs[i];
+            if (seg.type === "emoji") {
+                const img = appleEmojiCache.get(seg.value);
+                if (img) {
+                    ctx.drawImage(img, curX + pad, y - fontSize * 0.85, emojiSize, emojiSize);
+                    curX += emojiSize + pad * 2;
+                    continue;
+                }
+            }
+            ctx.fillText(seg.value, curX, y);
+            curX += ctx.measureText(seg.value).width;
+        }
+        ctx.restore();
     }
 
     function getMessageFontCss(fontSize) {
         if (customFontFamily) {
-            return "400 " + fontSize + "px '" + customFontFamily + "', 'Lora', 'ZeroHzAppleEmoji', 'Apple Color Emoji', Georgia, serif";
+            return "400 " + fontSize + "px '" + customFontFamily + "', 'Lora', Georgia, serif";
         }
-        return "400 " + fontSize + "px 'Lora', 'ZeroHzAppleEmoji', 'Apple Color Emoji', Georgia, serif";
+        return "400 " + fontSize + "px 'Lora', Georgia, serif";
     }
 
     function isValidHex(val) {
@@ -686,10 +807,15 @@
         const waveStyle = document.documentElement.getAttribute("data-wave-style") || "silk";
         const width = 1080;
 
-        // Muat font emoji Apple khusus hanya saat render gambar/video (lazy)
+        // Preload hanya emoji Apple yang muncul di pesan (ringan, beberapa KB)
         await Promise.race([
-            ensureRenderEmojiFont(),
-            new Promise(function (r) { window.setTimeout(r, 8000); }),
+            preloadAppleEmojisForTexts([
+                msg.recipient_name,
+                msg.content,
+                msg.song_title,
+                msg.song_artist,
+            ]),
+            new Promise(function (r) { window.setTimeout(r, 4000); }),
         ]);
 
         if (document.fonts && document.fonts.ready) {
@@ -1015,11 +1141,11 @@
                 ctx.fillText("UNTUK", anchorX, midY);
 
                 const nameY = midY + recFontSize + 10;
-                ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', 'ZeroHzAppleEmoji', 'Apple Color Emoji', sans-serif";
+                ctx.font = "700 " + recFontSize + "px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillStyle = fgPrimary;
                 const recName = msg.recipient_name || "Tanpa Nama";
                 const displayRec = recName.length > 26 ? recName.slice(0, 25) + "…" : recName;
-                ctx.fillText(displayRec, anchorX, nameY);
+                drawTextWithAppleEmoji(ctx, displayRec, anchorX, nameY, recFontSize);
 
                 const divY = nameY + (isSquare ? 28 : isTall ? 44 : 38);
                 ctx.strokeStyle = fgPrimary;
@@ -1060,7 +1186,7 @@
                 ctx.font = getMessageFontCss(msgFontSize);
                 ctx.fillStyle = fgSecondary;
                 contentLines.forEach(function (line) {
-                    ctx.fillText(line, anchorX, ly);
+                    drawTextWithAppleEmoji(ctx, line, anchorX, ly, msgFontSize);
                     ly += lineHeight;
                 });
             });
@@ -1139,15 +1265,17 @@
                 ctx.fillStyle = fgMuted;
                 ctx.fillText("SOUNDTRACK", textX, songTopY + Math.round(songBoxH * 0.28));
 
-                ctx.font = "700 " + (isSquare ? 27 : isTall ? 40 : 32) + "px 'Plus Jakarta Sans', 'ZeroHzAppleEmoji', 'Apple Color Emoji', sans-serif";
+                const songTitleSize = isSquare ? 27 : isTall ? 40 : 32;
+                ctx.font = "700 " + songTitleSize + "px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillStyle = fgPrimary;
                 const songT = String(msg.song_title || "");
-                ctx.fillText(songT.length > 24 ? songT.slice(0, 23) + "…" : songT, textX, songTopY + Math.round(songBoxH * 0.56));
+                drawTextWithAppleEmoji(ctx, songT.length > 24 ? songT.slice(0, 23) + "…" : songT, textX, songTopY + Math.round(songBoxH * 0.56), songTitleSize);
 
-                ctx.font = "400 " + (isSquare ? 21 : isTall ? 29 : 24) + "px 'Plus Jakarta Sans', 'ZeroHzAppleEmoji', 'Apple Color Emoji', sans-serif";
+                const songArtistSize = isSquare ? 21 : isTall ? 29 : 24;
+                ctx.font = "400 " + songArtistSize + "px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillStyle = fgMuted;
                 const songA = String(msg.song_artist || "");
-                ctx.fillText(songA.length > 30 ? songA.slice(0, 29) + "…" : songA, textX, songTopY + Math.round(songBoxH * 0.78));
+                drawTextWithAppleEmoji(ctx, songA.length > 30 ? songA.slice(0, 29) + "…" : songA, textX, songTopY + Math.round(songBoxH * 0.78), songArtistSize);
 
                 const eqHeights = isTall ? [18, 38, 26, 48, 22] : [14, 30, 20, 38, 16];
                 eqHeights.forEach(function (eh, idx) {
