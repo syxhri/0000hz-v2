@@ -1373,6 +1373,18 @@
         if (shareStatus) shareStatus.textContent = text;
     }
 
+    async function copyPngToClipboard(blob) {
+        if (!blob || !navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === "undefined") {
+            return false;
+        }
+        try {
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
     async function shareImageFile(platformHint) {
         if (!lastBlob) {
             await renderMessagePng();
@@ -1381,9 +1393,10 @@
         const baseText =
             (msg.recipient_name ? "Untuk " + msg.recipient_name + " — " : "") +
             "Pesan di 00.00 Hz";
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
 
-        // Utamakan Web Share API dengan lampiran file PNG asli (sekali klik langsung kirim gambar + 1 link!)
-        if (lastBlob && navigator.share && navigator.canShare) {
+        const tryNativeFileShare = async function () {
+            if (!(lastBlob && navigator.share && navigator.canShare)) return false;
             try {
                 const file = new File([lastBlob], fileName, { type: "image/png" });
                 if (navigator.canShare({ files: [file] })) {
@@ -1399,43 +1412,103 @@
             } catch (err) {
                 if (err && err.name === "AbortError") return true;
             }
+            return false;
+        };
+
+        // Tombol utama "Bagikan Gambar" selalu pakai Share Sheet OS dengan file PNG
+        if (platformHint === "native") {
+            if (await tryNativeFileShare()) return true;
+            const copied = await copyPngToClipboard(lastBlob);
+            if (copied) {
+                setShareStatus("Gambar PNG disalin ke clipboard (tanpa unduh). Tinggal tempel di aplikasi tujuan.");
+                return true;
+            }
+            if (downloadLink) downloadLink.click();
+            setShareStatus("Gambar PNG diunduh.");
+            return false;
         }
 
-        // Fallback khusus platform bila browser tidak mendukung berbagi file PNG langsung
+        // Perilaku khusus per platform: salin gambar PNG ke clipboard (tanpa unduh) lalu buka platform tujuan
         if (platformHint === "whatsapp") {
-            const waUrl = "https://wa.me/?text=" + encodeURIComponent(baseText + "\n" + shareUrl);
-            window.open(waUrl, "_blank", "noopener,noreferrer");
-            setShareStatus("Dibuka di WhatsApp. Unduh PNG bila ingin melampirkan gambar.");
+            const copied = await copyPngToClipboard(lastBlob);
+            if (copied) {
+                window.open(
+                    "https://wa.me/?text=" + encodeURIComponent(baseText + "\n" + shareUrl),
+                    "_blank",
+                    "noopener,noreferrer"
+                );
+                setShareStatus("Gambar disalin ke clipboard & WhatsApp dibuka — tinggal tempel (Paste) gambarnya.");
+                return true;
+            }
+            if (await tryNativeFileShare()) return true;
+            window.open(
+                "https://wa.me/?text=" + encodeURIComponent(baseText + "\n" + shareUrl),
+                "_blank",
+                "noopener,noreferrer"
+            );
+            setShareStatus("WhatsApp dibuka. Browser ini tidak mendukung salin gambar otomatis.");
             return true;
         }
+
         if (platformHint === "x") {
+            const copied = await copyPngToClipboard(lastBlob);
             const xUrl =
                 "https://twitter.com/intent/tweet?text=" +
                 encodeURIComponent(baseText) +
                 "&url=" +
                 encodeURIComponent(shareUrl);
-            window.open(xUrl, "_blank", "noopener,noreferrer");
-            setShareStatus("Dibuka di X. Unduh PNG untuk melampirkan gambar.");
-            return true;
-        }
-        if (platformHint === "instagram" || platformHint === "tiktok") {
-            if (downloadLink) downloadLink.click();
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(shareUrl).catch(function () {});
+            if (copied) {
+                window.open(xUrl, "_blank", "noopener,noreferrer");
+                setShareStatus("Gambar disalin ke clipboard & X dibuka — tinggal tempel (Paste) di postingan.");
+                return true;
             }
-            setShareStatus(
-                "Gambar PNG diunduh & tautan disalin. Unggah langsung ke " +
-                    (platformHint === "instagram" ? "Instagram" : "TikTok") +
-                    "."
-            );
+            if (await tryNativeFileShare()) return true;
+            window.open(xUrl, "_blank", "noopener,noreferrer");
+            setShareStatus("X dibuka. Browser ini tidak mendukung salin gambar otomatis.");
             return true;
         }
 
-        if (downloadLink) downloadLink.click();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(shareUrl).catch(function () {});
+        if (platformHint === "instagram") {
+            const copied = await copyPngToClipboard(lastBlob);
+            if (copied) {
+                if (isMobile) {
+                    window.location.href = "instagram://story-camera";
+                } else {
+                    window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
+                }
+                setShareStatus("Gambar disalin ke clipboard — buka Instagram lalu tempel (Paste) di Story atau Chat.");
+                return true;
+            }
+            if (await tryNativeFileShare()) return true;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl).catch(function () {});
+            }
+            setShareStatus("Browser ini tidak mendukung salin gambar. Tautan disalin, gunakan Unduh Gambar untuk Instagram.");
+            return true;
         }
-        setShareStatus("Gambar PNG diunduh dan tautan pesan disalin.");
+
+        if (platformHint === "tiktok") {
+            const copied = await copyPngToClipboard(lastBlob);
+            if (copied) {
+                window.open("https://www.tiktok.com/upload", "_blank", "noopener,noreferrer");
+                setShareStatus("Gambar disalin ke clipboard & TikTok dibuka.");
+                return true;
+            }
+            if (await tryNativeFileShare()) return true;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl).catch(function () {});
+            }
+            setShareStatus("Browser ini tidak mendukung salin gambar. Tautan disalin, gunakan Unduh Gambar untuk TikTok.");
+            return true;
+        }
+
+        if (await tryNativeFileShare()) return true;
+        if (await copyPngToClipboard(lastBlob)) {
+            setShareStatus("Gambar PNG disalin ke clipboard.");
+            return true;
+        }
+        if (downloadLink) downloadLink.click();
+        setShareStatus("Gambar PNG diunduh.");
         return false;
     }
 

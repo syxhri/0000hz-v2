@@ -75,3 +75,5 @@ Buka `http://localhost:8000`.
 
 - [@syxhri](https://github.com/syxhri)
 - [@ejejexx](https://github.com/ejejexx)
+- [@abcdhel-wq](https://github.com/abcdhel-wq)
+- [@alyahuntoyungo10-del](https://github.com/alyahuntoyungo10-del)
