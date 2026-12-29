@@ -5087,6 +5087,7 @@ html[data-theme="light"] .reply-item-text {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     min-width: 17px;
     height: 17px;
     padding: 0 4px;
@@ -5099,6 +5100,7 @@ html[data-theme="light"] .reply-item-text {
     background: var(--silver);
     color: var(--bg);
     letter-spacing: 0;
+    margin-left: 4px;
 }
 
 .marquee-views-pill {

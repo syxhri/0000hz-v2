@@ -69,3 +69,10 @@ python wsgi.py
 ```
 
 Buka `http://localhost:8000`.
+
+---
+
+## Kontributor
+
+- [@syxhri](https://github.com/syxhri)
+- [@ejejexx](https://github.com/ejejexx)

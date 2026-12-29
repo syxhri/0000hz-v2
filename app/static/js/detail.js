@@ -1269,7 +1269,23 @@
                 ctx.font = "700 " + songTitleSize + "px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillStyle = fgPrimary;
                 const songT = String(msg.song_title || "");
-                drawTextWithAppleEmoji(ctx, songT.length > 24 ? songT.slice(0, 23) + "…" : songT, textX, songTopY + Math.round(songBoxH * 0.56), songTitleSize);
+                const displaySongT = songT.length > (msg.song_explicit ? 21 : 24) ? songT.slice(0, msg.song_explicit ? 20 : 23) + "…" : songT;
+                const titleBaselineY = songTopY + Math.round(songBoxH * 0.56);
+                drawTextWithAppleEmoji(ctx, displaySongT, textX, titleBaselineY, songTitleSize);
+                if (msg.song_explicit) {
+                    const tw = measureTextWithEmoji(ctx, displaySongT, songTitleSize);
+                    const bSize = Math.round(songTitleSize * 0.72);
+                    const bx = textX + tw + 10;
+                    const by = titleBaselineY - bSize + 2;
+                    drawRoundRect(ctx, bx, by, bSize, bSize, 5);
+                    ctx.fillStyle = fgMuted;
+                    ctx.fill();
+                    ctx.font = "700 " + Math.round(bSize * 0.68) + "px 'JetBrains Mono', monospace";
+                    ctx.fillStyle = light ? "#ffffff" : "#0b0b0e";
+                    ctx.textAlign = "center";
+                    ctx.fillText("E", bx + bSize / 2, by + bSize * 0.75);
+                    ctx.textAlign = "left";
+                }
 
                 const songArtistSize = isSquare ? 21 : isTall ? 29 : 24;
                 ctx.font = "400 " + songArtistSize + "px 'Plus Jakarta Sans', sans-serif";
