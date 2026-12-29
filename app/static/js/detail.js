@@ -579,9 +579,9 @@
 
     function getMessageFontCss(fontSize) {
         if (customFontFamily) {
-            return "400 " + fontSize + "px '" + customFontFamily + "', 'Lora', Georgia, serif";
+            return "400 " + fontSize + "px '" + customFontFamily + "', 'Lora', 'Apple Color Emoji', Georgia, serif";
         }
-        return "400 " + fontSize + "px 'Lora', Georgia, serif";
+        return "400 " + fontSize + "px 'Lora', 'Apple Color Emoji', Georgia, serif";
     }
 
     function isValidHex(val) {

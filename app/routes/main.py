@@ -52,7 +52,7 @@ def index():
     """Beranda berisi pesan terbaru dengan pagination, autocomplete, filter kategori, dan marquee preview."""
     search = (request.args.get("q") or "").strip()[:80]
     category = " ".join((request.args.get("kategori") or "").split()).lower()[:Config.MAX_CATEGORY_LENGTH]
-    per_page = 9
+    per_page = 10
 
     try:
         page = max(1, int(request.args.get("page") or 1))

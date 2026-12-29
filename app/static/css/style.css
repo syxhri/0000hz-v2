@@ -5231,47 +5231,105 @@ html[data-theme="light"] .hz-react-btn.is-active {
     color: var(--bg);
 }
 
-/* List Mode (mobile & desktop) */
+/* List Mode: baris horizontal mendatar sejati */
 .cassette-grid.is-list-mode {
     display: flex !important;
     flex-direction: column;
-    gap: 0.7rem;
+    gap: 0.55rem;
 }
 
 .cassette-grid.is-list-mode .cassette-card {
-    padding: 0.95rem 1.15rem;
+    padding: 0.72rem 1rem;
+    border-radius: 12px;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
 }
 
+.cassette-grid.is-list-mode .cassette-head {
+    border-bottom: none;
+    padding-bottom: 0;
+    flex: 0 0 auto;
+    min-width: 84px;
+}
+
+.cassette-grid.is-list-mode .tape-code,
 .cassette-grid.is-list-mode .mini-reels,
-.cassette-grid.is-list-mode .card-gif-wrap {
-    display: none;
+.cassette-grid.is-list-mode .song-strip,
+.cassette-grid.is-list-mode .card-gif-wrap,
+.cassette-grid.is-list-mode .capsule-locked-body,
+.cassette-grid.is-list-mode .card-secret-curtain,
+.cassette-grid.is-list-mode [data-local-time],
+.cassette-grid.is-list-mode .label-prefix {
+    display: none !important;
+}
+
+.cassette-grid.is-list-mode .card-main-link {
+    flex: 0 1 180px;
+    min-width: 0;
+}
+
+.cassette-grid.is-list-mode .cassette-deck-strip {
+    margin: 0;
+    padding: 0;
+}
+
+.cassette-grid.is-list-mode .recipient-name {
+    font-size: 0.92rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cassette-grid.is-list-mode .card-secret-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cassette-grid.is-list-mode .cassette-message {
+    margin: 0;
+    padding: 0;
 }
 
 .cassette-grid.is-list-mode .message-text-clamped {
-    -webkit-line-clamp: 2;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-line-clamp: 1;
+    display: block;
 }
 
-/* Mobile 3x3 Compact Grid */
+.cassette-grid.is-list-mode .cassette-foot {
+    border-top: none;
+    padding-top: 0;
+    flex: 0 0 auto;
+    gap: 0.5rem;
+}
+
+/* Mobile 2xN Compact Grid (lebih lega & terbaca dibanding 3x3) */
 @media (max-width: 859px) {
     .cassette-grid.is-mobile-grid-3 {
         display: grid !important;
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        gap: 0.55rem !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.72rem !important;
         align-items: stretch;
     }
 
     .cassette-grid.is-mobile-grid-3 .cassette-card {
-        padding: 0.62rem;
-        border-radius: 12px;
-        gap: 0.35rem;
+        padding: 0.85rem;
+        border-radius: 14px;
+        gap: 0.45rem;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
     }
 
     .cassette-grid.is-mobile-grid-3 .cassette-head {
-        padding-bottom: 0.25rem;
-        font-size: 0.52rem;
+        padding-bottom: 0.35rem;
+        font-size: 0.6rem;
     }
 
     .cassette-grid.is-mobile-grid-3 .tape-code,
@@ -5285,8 +5343,8 @@ html[data-theme="light"] .hz-react-btn.is-active {
     }
 
     .cassette-grid.is-mobile-grid-3 .recipient-name {
-        font-size: 0.78rem;
-        line-height: 1.2;
+        font-size: 0.92rem;
+        line-height: 1.25;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
@@ -5294,27 +5352,31 @@ html[data-theme="light"] .hz-react-btn.is-active {
     }
 
     .cassette-grid.is-mobile-grid-3 .label-prefix {
-        font-size: 0.52rem !important;
+        font-size: 0.6rem !important;
     }
 
     .cassette-grid.is-mobile-grid-3 .message-text-clamped {
-        font-size: 0.68rem;
-        line-height: 1.3;
+        font-size: 0.76rem;
+        line-height: 1.38;
         -webkit-line-clamp: 2;
     }
 
     .cassette-grid.is-mobile-grid-3 .cassette-foot {
-        padding-top: 0.3rem;
-        font-size: 0.56rem;
+        padding-top: 0.38rem;
+        font-size: 0.62rem;
     }
 
     .cassette-grid.is-mobile-grid-3 .eye-toggle-btn {
-        padding: 0.14rem 0.34rem;
-        font-size: 0.56rem;
+        padding: 0.18rem 0.42rem;
+        font-size: 0.62rem;
     }
 
-    .cassette-grid.is-mobile-grid-3 .card-detail-cue span {
+    .cassette-grid.is-list-mode .card-secret-wrap {
         display: none;
+    }
+
+    .cassette-grid.is-list-mode .cassette-head {
+        min-width: auto;
     }
 }
 
