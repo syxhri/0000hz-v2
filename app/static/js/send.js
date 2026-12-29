@@ -181,13 +181,15 @@
 
             const titleEl = document.createElement("p");
             titleEl.className = "song-title";
-            titleEl.textContent = song.title;
+            const titleTextEl = document.createElement("span");
+            titleTextEl.className = "song-title-text";
+            titleTextEl.textContent = song.title;
+            titleEl.appendChild(titleTextEl);
             if (song.explicit) {
                 const exp = document.createElement("span");
                 exp.className = "explicit-badge";
                 exp.title = "Explicit";
                 exp.textContent = "E";
-                titleEl.appendChild(document.createTextNode(" "));
                 titleEl.appendChild(exp);
             }
 
@@ -295,6 +297,18 @@
             debounceTimer = window.setTimeout(function () {
                 performSongSearch(q, 1);
             }, 340);
+        });
+        searchInput.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" || event.keyCode === 13) {
+                event.preventDefault();
+                window.clearTimeout(debounceTimer);
+                const q = searchInput.value.trim();
+                if (q.length >= 2) {
+                    performSongSearch(q, 1);
+                } else {
+                    statusEl.textContent = q.length === 1 ? "Ketik minimal 2 huruf..." : "";
+                }
+            }
         });
     }
 
@@ -573,6 +587,18 @@
                 performGifSearch(q, 1);
             }, 380);
         });
+        gifSearchInput.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" || event.keyCode === 13) {
+                event.preventDefault();
+                window.clearTimeout(gifDebounce);
+                const q = gifSearchInput.value.trim();
+                if (q.length >= 2) {
+                    performGifSearch(q, 1);
+                } else if (gifStatusEl) {
+                    gifStatusEl.textContent = q.length === 1 ? "Ketik minimal 2 huruf..." : "";
+                }
+            }
+        });
     }
 
     if (gifPrevBtn) {
@@ -592,6 +618,20 @@
     const form = document.getElementById("send-message-form");
     if (form) {
         form.addEventListener("submit", function (event) {
+            const activeEl = document.activeElement;
+            if (activeEl && (activeEl === searchInput || activeEl === gifSearchInput)) {
+                event.preventDefault();
+                if (activeEl === searchInput) {
+                    window.clearTimeout(debounceTimer);
+                    const q = searchInput.value.trim();
+                    if (q.length >= 2) performSongSearch(q, 1);
+                } else if (activeEl === gifSearchInput) {
+                    window.clearTimeout(gifDebounce);
+                    const q = gifSearchInput.value.trim();
+                    if (q.length >= 2) performGifSearch(q, 1);
+                }
+                return;
+            }
             const hasRecipient = recipientEl && recipientEl.value.trim().length > 0;
             const hasContent = contentEl && contentEl.value.trim().length > 0;
             const hasGif = hiddenGifUrl && hiddenGifUrl.value.trim().length > 0;

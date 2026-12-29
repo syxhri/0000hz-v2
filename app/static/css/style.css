@@ -1165,9 +1165,17 @@ body[data-audio-state="playing"] #wave-audio-state {
 
 .song-title {
     margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.34rem;
+    min-width: 0;
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--white-pure);
+}
+
+.song-title-text {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2085,12 +2093,13 @@ body[data-audio-state="playing"] #wave-audio-state {
 
 .detail-song-title {
     margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.38rem;
+    min-width: 0;
     font-size: 1rem;
     font-weight: 700;
     color: var(--white-pure);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .detail-song-artist {
@@ -5100,7 +5109,7 @@ html[data-theme="light"] .reply-item-text {
     background: var(--silver);
     color: var(--bg);
     letter-spacing: 0;
-    margin-left: 4px;
+    margin-left: 0;
 }
 
 .marquee-views-pill {

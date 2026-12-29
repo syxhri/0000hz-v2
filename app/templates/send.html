@@ -108,6 +108,7 @@
                 </svg>
                 <input type="search"
                        id="song-search-input"
+                       enterkeyhint="search"
                        placeholder="Ketik judul lagu atau nama artis..."
                        autocomplete="off">
             </div>
@@ -134,7 +135,7 @@
                      alt="Sampul lagu terpilih"
                      class="song-cover {% if not form_data.get('song_artwork') %}is-hidden{% endif %}">
                 <div class="song-info">
-                    <p class="song-title"><span id="selected-song-title">{{ form_data.get('song_title', '') }}</span> <span id="selected-song-explicit" class="explicit-badge {% if form_data.get('song_explicit') != '1' %}is-hidden{% endif %}" title="Explicit">E</span></p>
+                    <p class="song-title"><span id="selected-song-title" class="song-title-text">{{ form_data.get('song_title', '') }}</span><span id="selected-song-explicit" class="explicit-badge {% if form_data.get('song_explicit') != '1' %}is-hidden{% endif %}" title="Explicit">E</span></p>
                     <p class="song-artist" id="selected-song-artist">{{ form_data.get('song_artist', '') }}</p>
                 </div>
             </div>
@@ -162,6 +163,7 @@
                 </svg>
                 <input type="search"
                        id="gif-search-input"
+                       enterkeyhint="search"
                        placeholder="Cari GIF (mis. rindu, peluk, hujan, semangat)..."
                        autocomplete="off">
             </div>

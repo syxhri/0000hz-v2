@@ -108,7 +108,7 @@
                             {% endif %}
 
                             <div class="song-info">
-                                <p class="song-title">{{ msg.song_title }}{% if msg.song_explicit %} <span class="explicit-badge" title="Explicit">E</span>{% endif %}</p>
+                                <p class="song-title"><span class="song-title-text">{{ msg.song_title }}</span>{% if msg.song_explicit %}<span class="explicit-badge" title="Explicit">E</span>{% endif %}</p>
                                 <p class="song-artist">{{ msg.song_artist }}</p>
                             </div>
 
