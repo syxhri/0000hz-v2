@@ -105,12 +105,14 @@
                                         data-fallback-url="{{ msg.song_preview_url }}"
                                         data-message-id="{{ msg.public_id }}"
                                         data-song-title="{{ msg.song_title }}"
+                                        data-clip-start="{{ msg.song_clip_start | default(0) }}"
+                                        data-clip-duration="{{ msg.song_clip_duration | default(30) }}"
                                         aria-label="Putar atau jeda preview {{ msg.song_title }}"
-                                        title="Putar / Jeda preview 30 detik">
+                                        title="Putar / Jeda preview">
                                     <span class="preview-icon" aria-hidden="true">
                                         <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
                                     </span>
-                                    <span class="preview-label">30 dtk</span>
+                                    <span class="preview-label">{{ (msg.song_clip_duration | default(30)) | int }} dtk</span>
                                 </button>
                             {% endif %}
                         </div>

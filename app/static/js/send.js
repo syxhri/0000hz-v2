@@ -123,6 +123,47 @@
         if (searchInput) searchInput.focus();
     }
 
+    const clipStartInput = document.getElementById("song_clip_start");
+    const clipDurInput = document.getElementById("song_clip_duration");
+    const clipStartVal = document.getElementById("clip-start-val");
+    const clipDurVal = document.getElementById("clip-dur-val");
+    const testClipBtn = document.getElementById("test-clip-btn");
+
+    function syncClipControls() {
+        if (!clipStartInput || !clipDurInput) return;
+        const start = Math.max(0, Math.min(25, parseInt(clipStartInput.value, 10) || 0));
+        const maxDur = Math.max(5, 30 - start);
+        let dur = Math.max(5, Math.min(maxDur, parseInt(clipDurInput.value, 10) || 30));
+        clipDurInput.max = String(maxDur);
+        clipDurInput.value = String(dur);
+        if (clipStartVal) clipStartVal.textContent = start + " dtk";
+        if (clipDurVal) clipDurVal.textContent = dur + " dtk";
+    }
+
+    if (clipStartInput && clipDurInput) {
+        syncClipControls();
+        clipStartInput.addEventListener("input", syncClipControls);
+        clipDurInput.addEventListener("input", syncClipControls);
+    }
+
+    if (testClipBtn) {
+        testClipBtn.addEventListener("click", function () {
+            const pUrl = hiddenPreview ? hiddenPreview.value : "";
+            if (!pUrl || !window.ZeroHzAudio) return;
+            const start = clipStartInput ? parseFloat(clipStartInput.value) || 0 : 0;
+            const dur = clipDurInput ? parseFloat(clipDurInput.value) || 30 : 30;
+            if (window.ZeroHzAudio.playClip) {
+                window.ZeroHzAudio.playClip(
+                    "/api/audio-proxy?url=" + encodeURIComponent(pUrl),
+                    pUrl,
+                    hiddenTitle ? hiddenTitle.value : "",
+                    start,
+                    dur
+                );
+            }
+        });
+    }
+
     if (clearSongBtn) {
         clearSongBtn.addEventListener("click", clearSelectedSong);
     }

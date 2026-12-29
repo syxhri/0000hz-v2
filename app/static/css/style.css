@@ -21,11 +21,11 @@
     --white-glow: rgba(255, 255, 255, 0.35);
     --white-soft: rgba(255, 255, 255, 0.06);
 
-    /* Tipografi */
-    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-serif: "Lora", Georgia, "Times New Roman", serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --font-typewriter: "Courier Prime", "JetBrains Mono", ui-monospace, monospace;
+    /* Tipografi (prioritaskan Apple Color Emoji / iOS untuk seluruh website) */
+    --font-sans: "Plus Jakarta Sans", "Apple Color Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-serif: "Lora", "Apple Color Emoji", Georgia, "Times New Roman", serif;
+    --font-mono: "JetBrains Mono", "Apple Color Emoji", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-typewriter: "Courier Prime", "JetBrains Mono", "Apple Color Emoji", ui-monospace, monospace;
 
     --container-max: 1000px;
 }
@@ -5191,4 +5191,154 @@ html[data-theme="light"] .hz-react-btn.is-active {
     .hz-reactions-bar {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+}
+
+
+/* --- Grid/List View Toggle, Mobile 3x3 Compact Grid & Song Clip Trim Controls --- */
+.view-mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.22rem;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-input);
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+
+.view-mode-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ash);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.view-mode-btn:hover {
+    color: var(--white-pure);
+}
+
+.view-mode-btn.is-active {
+    background: var(--white-pure);
+    color: var(--bg);
+}
+
+/* List Mode (mobile & desktop) */
+.cassette-grid.is-list-mode {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.7rem;
+}
+
+.cassette-grid.is-list-mode .cassette-card {
+    padding: 0.95rem 1.15rem;
+}
+
+.cassette-grid.is-list-mode .mini-reels,
+.cassette-grid.is-list-mode .card-gif-wrap {
+    display: none;
+}
+
+.cassette-grid.is-list-mode .message-text-clamped {
+    -webkit-line-clamp: 2;
+}
+
+/* Mobile 3x3 Compact Grid */
+@media (max-width: 859px) {
+    .cassette-grid.is-mobile-grid-3 {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 0.55rem !important;
+        align-items: stretch;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .cassette-card {
+        padding: 0.62rem;
+        border-radius: 12px;
+        gap: 0.35rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .cassette-head {
+        padding-bottom: 0.25rem;
+        font-size: 0.52rem;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .tape-code,
+    .cassette-grid.is-mobile-grid-3 .mini-reels,
+    .cassette-grid.is-mobile-grid-3 .song-strip,
+    .cassette-grid.is-mobile-grid-3 .card-gif-wrap,
+    .cassette-grid.is-mobile-grid-3 .card-reply-cue,
+    .cassette-grid.is-mobile-grid-3 [data-local-time],
+    .cassette-grid.is-mobile-grid-3 .card-secret-curtain {
+        display: none !important;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .recipient-name {
+        font-size: 0.78rem;
+        line-height: 1.2;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .label-prefix {
+        font-size: 0.52rem !important;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .message-text-clamped {
+        font-size: 0.68rem;
+        line-height: 1.3;
+        -webkit-line-clamp: 2;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .cassette-foot {
+        padding-top: 0.3rem;
+        font-size: 0.56rem;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .eye-toggle-btn {
+        padding: 0.14rem 0.34rem;
+        font-size: 0.56rem;
+    }
+
+    .cassette-grid.is-mobile-grid-3 .card-detail-cue span {
+        display: none;
+    }
+}
+
+/* Clip Trim Controls di form kirim */
+.clip-trim-controls {
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.clip-slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.clip-slider-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--white-pure);
+}
+
+#test-clip-btn {
+    align-self: flex-start;
 }

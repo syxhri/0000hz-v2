@@ -220,6 +220,8 @@
     let currentFallbackUrl = null;
     let usedFallback = false;
     let currentTitle = "";
+    let currentClipStart = 0;
+    let currentClipDuration = 30;
     let audioState = "idle"; // "idle" | "playing" | "paused"
 
     const waveStateLabel = document.getElementById("wave-state-label");
@@ -286,10 +288,20 @@
 
     function syncAllTrackUI() {
         const activeEl = getActiveAudio();
-        const pct =
+        const relTime = Math.max(0, activeEl.currentTime - currentClipStart);
+        const effDur =
             activeEl.duration && Number.isFinite(activeEl.duration)
-                ? Math.min(100, (activeEl.currentTime / activeEl.duration) * 100)
-                : 0;
+                ? Math.min(currentClipDuration, Math.max(1, activeEl.duration - currentClipStart))
+                : currentClipDuration;
+        const pct = Math.min(100, (relTime / Math.max(1, effDur)) * 100);
+
+        // Hentikan otomatis tepat di akhir bagian lagu yang dipilih pengirim
+        if (audioState === "playing" && activeEl.currentTime >= currentClipStart + currentClipDuration) {
+            stopBothAudio();
+            activeEl.currentTime = currentClipStart;
+            resetAudioState();
+            return;
+        }
 
         document.querySelectorAll(".preview-btn").forEach(function (btn) {
             const btnKey = getTrackKeyFromButton(btn);
@@ -414,12 +426,25 @@
         currentFallbackUrl = fallbackUrl;
         usedFallback = false;
         currentTitle = title;
+        currentClipStart = Math.max(0, Math.min(25, parseFloat(btn.getAttribute("data-clip-start") || "0") || 0));
+        currentClipDuration = Math.max(5, Math.min(30, parseFloat(btn.getAttribute("data-clip-duration") || "30") || 30));
         audioState = "playing";
+
+        const seekToClipStart = function (el) {
+            if (currentClipStart > 0) {
+                const applySeek = function () {
+                    try { el.currentTime = currentClipStart; } catch (_) {}
+                };
+                if (el.readyState >= 1) applySeek();
+                else el.addEventListener("loadedmetadata", applySeek, { once: true });
+            }
+        };
 
         const isSameOrigin = url.startsWith("/") || url.startsWith(window.location.origin);
         if (isSameOrigin) {
             ensureWebAudio();
             audio.src = url;
+            seekToClipStart(audio);
             syncAllTrackUI();
             audio.play().catch(function () {
                 playViaFallback();
@@ -427,6 +452,7 @@
         } else {
             usedFallback = true;
             fallbackAudio.src = url;
+            seekToClipStart(fallbackAudio);
             syncAllTrackUI();
             fallbackAudio.play().catch(resetAudioState);
         }
@@ -495,6 +521,25 @@
                 fallbackAudio.currentTime = 0;
             } catch (_) {}
             resetAudioState();
+        },
+        playClip: function (url, fallbackUrl, title, startSec, durSec) {
+            stopBothAudio();
+            currentKey = "clip-preview";
+            currentUrl = url;
+            currentFallbackUrl = fallbackUrl || "";
+            usedFallback = false;
+            currentTitle = title || "";
+            currentClipStart = Math.max(0, Math.min(25, Number(startSec) || 0));
+            currentClipDuration = Math.max(5, Math.min(30, Number(durSec) || 30));
+            audioState = "playing";
+            ensureWebAudio();
+            audio.src = url;
+            const apply = function () {
+                try { audio.currentTime = currentClipStart; } catch (_) {}
+            };
+            audio.addEventListener("loadedmetadata", apply, { once: true });
+            audio.play().catch(playViaFallback);
+            syncAllTrackUI();
         },
         sync: syncAllTrackUI,
     };
@@ -1511,27 +1556,45 @@
     });
 
     // =========================================================================
-    // 10. Tight 2-Column Masonry Grid (Urut Kiri→Kanan & Rapat ke Atas Tanpa Gap)
+    // 10. Switcher Tampilan Frekuensi (Grid / List) + Tight 2-Col Desktop Masonry
     // =========================================================================
     const feedGrid = document.querySelector(".cassette-grid");
+    const layoutBtns = Array.from(document.querySelectorAll("[data-set-layout]"));
     if (feedGrid) {
         const originalCards = Array.from(feedGrid.querySelectorAll(":scope > .cassette-card"));
         let currentCols = 0;
+        let layoutMode = "grid";
+        try {
+            const saved = localStorage.getItem("hz_feed_layout");
+            if (saved === "list" || saved === "grid") layoutMode = saved;
+        } catch (_) {}
+
+        function syncLayoutBtns() {
+            layoutBtns.forEach(function (b) {
+                b.classList.toggle("is-active", b.getAttribute("data-set-layout") === layoutMode);
+            });
+        }
 
         function layoutMasonry() {
-            const wantCols = window.innerWidth >= 860 ? 2 : 1;
-            if (wantCols === currentCols) return;
-            currentCols = wantCols;
+            feedGrid.classList.toggle("is-list-mode", layoutMode === "list");
+            feedGrid.classList.toggle("is-mobile-grid-3", layoutMode === "grid" && window.innerWidth < 860);
 
-            feedGrid.replaceChildren();
-            if (wantCols === 1) {
-                feedGrid.classList.remove("is-masonry-ready");
-                originalCards.forEach(function (card) {
-                    feedGrid.appendChild(card);
-                });
+            if (layoutMode === "list" || window.innerWidth < 860) {
+                if (currentCols !== 1) {
+                    currentCols = 1;
+                    feedGrid.classList.remove("is-masonry-ready");
+                    feedGrid.replaceChildren();
+                    originalCards.forEach(function (card) {
+                        feedGrid.appendChild(card);
+                    });
+                }
                 return;
             }
 
+            if (currentCols === 2) return;
+            currentCols = 2;
+
+            feedGrid.replaceChildren();
             const cols = [document.createElement("div"), document.createElement("div")];
             cols[0].className = "masonry-col";
             cols[1].className = "masonry-col";
@@ -1539,12 +1602,21 @@
             feedGrid.appendChild(cols[0]);
             feedGrid.appendChild(cols[1]);
 
-            // Urut kiri-kanan (0, 1, 0, 1...) agar kartu terbaru tetap di atas & kartu bawah mentok ke atas tanpa gap
             originalCards.forEach(function (card, idx) {
                 cols[idx % 2].appendChild(card);
             });
         }
 
+        layoutBtns.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                layoutMode = btn.getAttribute("data-set-layout") || "grid";
+                try { localStorage.setItem("hz_feed_layout", layoutMode); } catch (_) {}
+                syncLayoutBtns();
+                layoutMasonry();
+            });
+        });
+
+        syncLayoutBtns();
         layoutMasonry();
         window.addEventListener("resize", layoutMasonry, { passive: true });
     }

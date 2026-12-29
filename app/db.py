@@ -182,6 +182,12 @@ def _create_tables(cursor) -> None:
     cursor.execute(
         "ALTER TABLE messages ADD COLUMN IF NOT EXISTS recovery_pin_hash VARCHAR(255) NOT NULL DEFAULT ''"
     )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS song_clip_start REAL NOT NULL DEFAULT 0"
+    )
+    cursor.execute(
+        "ALTER TABLE messages ADD COLUMN IF NOT EXISTS song_clip_duration REAL NOT NULL DEFAULT 30"
+    )
 
     # Tabel balasan anonim per frekuensi
     cursor.execute(
@@ -537,6 +543,8 @@ def serialize_message_for_public(
         "song_title": song_title,
         "song_artist": song_artist,
         "song_explicit": bool(row.get("song_explicit")) if has_song else False,
+        "song_clip_start": float(row.get("song_clip_start") or 0) if has_song else 0.0,
+        "song_clip_duration": float(row.get("song_clip_duration") or 30) if has_song else 30.0,
         "song_artwork": sanitize_http_url(row.get("song_artwork") or "") if has_song else "",
         "song_preview_url": preview_url,
         "audio_proxy_url": _build_audio_proxy_url(preview_url, song_title, song_artist),
@@ -578,7 +586,7 @@ def list_public_messages(
         SELECT id, public_id, recipient_name, content, category,
                song_track_id, song_title, song_artist,
                song_artwork, song_preview_url, song_apple_url,
-               song_explicit,
+               song_explicit, song_clip_start, song_clip_duration,
                gif_url, gif_title,
                allow_replies, is_concealed, reply_token, views_count,
                (recovery_pin_hash <> '') AS has_recovery_pin,
@@ -700,7 +708,7 @@ def get_public_message_by_id(message_id: int) -> dict | None:
                 SELECT id, public_id, recipient_name, content, category,
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
-                       song_explicit,
+                       song_explicit, song_clip_start, song_clip_duration,
                        gif_url, gif_title,
                        allow_replies, is_concealed, reply_token, views_count,
                (recovery_pin_hash <> '') AS has_recovery_pin,
@@ -735,7 +743,7 @@ def get_public_message_by_public_id(public_id: str) -> dict | None:
                 SELECT id, public_id, recipient_name, content, category,
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
-                       song_explicit,
+                       song_explicit, song_clip_start, song_clip_duration,
                        gif_url, gif_title,
                        allow_replies, is_concealed, reply_token, views_count,
                (recovery_pin_hash <> '') AS has_recovery_pin,
@@ -767,6 +775,8 @@ def create_message(
     song_preview_url: str,
     song_apple_url: str,
     song_explicit: bool = False,
+    song_clip_start: float = 0.0,
+    song_clip_duration: float = 30.0,
     gif_url: str = "",
     gif_title: str = "",
     sender_ip: str = "",
@@ -795,13 +805,13 @@ def create_message(
                             public_id, recipient_name, content, category,
                             song_track_id, song_title, song_artist,
                             song_artwork, song_preview_url, song_apple_url,
-                            song_explicit,
+                            song_explicit, song_clip_start, song_clip_duration,
                             gif_url, gif_title,
                             sender_ip, sender_user_agent, sender_browser,
                             sender_language, sender_fingerprint,
                             allow_replies, is_concealed, reply_token, recovery_pin_hash,
                             unlock_at, created_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             public_id,
@@ -815,6 +825,8 @@ def create_message(
                             sanitize_http_url(song_preview_url),
                             sanitize_http_url(song_apple_url),
                             1 if song_explicit else 0,
+                            max(0.0, min(25.0, float(song_clip_start or 0))),
+                            max(5.0, min(30.0, float(song_clip_duration or 30))),
                             sanitize_http_url(gif_url),
                             (gif_title or "").strip()[:120],
                             (sender_ip or "").strip()[:64],
@@ -1249,7 +1261,7 @@ def get_message_reply_inbox(public_id: str, reply_token: str) -> tuple[dict | No
                 SELECT id, public_id, recipient_name, content, category,
                        song_track_id, song_title, song_artist,
                        song_artwork, song_preview_url, song_apple_url,
-                       song_explicit,
+                       song_explicit, song_clip_start, song_clip_duration,
                        gif_url, gif_title,
                        allow_replies, reply_token, views_count,
                        (SELECT COUNT(*) FROM message_replies mr WHERE mr.message_id = messages.id) AS replies_count,
