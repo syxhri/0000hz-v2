@@ -1385,7 +1385,7 @@
         }
     }
 
-    async function shareImageFile(platformHint) {
+    async function shareImageFile() {
         if (!lastBlob) {
             await renderMessagePng();
         }
@@ -1393,10 +1393,8 @@
         const baseText =
             (msg.recipient_name ? "Untuk " + msg.recipient_name + " — " : "") +
             "Pesan di 00.00 Hz";
-        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
 
-        const tryNativeFileShare = async function () {
-            if (!(lastBlob && navigator.share && navigator.canShare)) return false;
+        if (lastBlob && navigator.share && navigator.canShare) {
             try {
                 const file = new File([lastBlob], fileName, { type: "image/png" });
                 if (navigator.canShare({ files: [file] })) {
@@ -1412,99 +1410,10 @@
             } catch (err) {
                 if (err && err.name === "AbortError") return true;
             }
-            return false;
-        };
-
-        // Tombol utama "Bagikan Gambar" selalu pakai Share Sheet OS dengan file PNG
-        if (platformHint === "native") {
-            if (await tryNativeFileShare()) return true;
-            const copied = await copyPngToClipboard(lastBlob);
-            if (copied) {
-                setShareStatus("Gambar PNG disalin ke clipboard (tanpa unduh). Tinggal tempel di aplikasi tujuan.");
-                return true;
-            }
-            if (downloadLink) downloadLink.click();
-            setShareStatus("Gambar PNG diunduh.");
-            return false;
         }
 
-        // Perilaku khusus per platform: salin gambar PNG ke clipboard (tanpa unduh) lalu buka platform tujuan
-        if (platformHint === "whatsapp") {
-            const copied = await copyPngToClipboard(lastBlob);
-            if (copied) {
-                window.open(
-                    "https://wa.me/?text=" + encodeURIComponent(baseText + "\n" + shareUrl),
-                    "_blank",
-                    "noopener,noreferrer"
-                );
-                setShareStatus("Gambar disalin ke clipboard & WhatsApp dibuka — tinggal tempel (Paste) gambarnya.");
-                return true;
-            }
-            if (await tryNativeFileShare()) return true;
-            window.open(
-                "https://wa.me/?text=" + encodeURIComponent(baseText + "\n" + shareUrl),
-                "_blank",
-                "noopener,noreferrer"
-            );
-            setShareStatus("WhatsApp dibuka. Browser ini tidak mendukung salin gambar otomatis.");
-            return true;
-        }
-
-        if (platformHint === "x") {
-            const copied = await copyPngToClipboard(lastBlob);
-            const xUrl =
-                "https://twitter.com/intent/tweet?text=" +
-                encodeURIComponent(baseText) +
-                "&url=" +
-                encodeURIComponent(shareUrl);
-            if (copied) {
-                window.open(xUrl, "_blank", "noopener,noreferrer");
-                setShareStatus("Gambar disalin ke clipboard & X dibuka — tinggal tempel (Paste) di postingan.");
-                return true;
-            }
-            if (await tryNativeFileShare()) return true;
-            window.open(xUrl, "_blank", "noopener,noreferrer");
-            setShareStatus("X dibuka. Browser ini tidak mendukung salin gambar otomatis.");
-            return true;
-        }
-
-        if (platformHint === "instagram") {
-            const copied = await copyPngToClipboard(lastBlob);
-            if (copied) {
-                if (isMobile) {
-                    window.location.href = "instagram://story-camera";
-                } else {
-                    window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
-                }
-                setShareStatus("Gambar disalin ke clipboard — buka Instagram lalu tempel (Paste) di Story atau Chat.");
-                return true;
-            }
-            if (await tryNativeFileShare()) return true;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(shareUrl).catch(function () {});
-            }
-            setShareStatus("Browser ini tidak mendukung salin gambar. Tautan disalin, gunakan Unduh Gambar untuk Instagram.");
-            return true;
-        }
-
-        if (platformHint === "tiktok") {
-            const copied = await copyPngToClipboard(lastBlob);
-            if (copied) {
-                window.open("https://www.tiktok.com/upload", "_blank", "noopener,noreferrer");
-                setShareStatus("Gambar disalin ke clipboard & TikTok dibuka.");
-                return true;
-            }
-            if (await tryNativeFileShare()) return true;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(shareUrl).catch(function () {});
-            }
-            setShareStatus("Browser ini tidak mendukung salin gambar. Tautan disalin, gunakan Unduh Gambar untuk TikTok.");
-            return true;
-        }
-
-        if (await tryNativeFileShare()) return true;
         if (await copyPngToClipboard(lastBlob)) {
-            setShareStatus("Gambar PNG disalin ke clipboard.");
+            setShareStatus("Gambar PNG disalin ke clipboard (tanpa unduh). Tinggal tempel di aplikasi tujuan.");
             return true;
         }
         if (downloadLink) downloadLink.click();
@@ -1522,7 +1431,7 @@
                 exportPanel.classList.remove("is-hidden");
                 exportPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
                 setShareStatus(
-                    "Gambar PNG siap diunduh atau dibagikan ke WhatsApp, Instagram, TikTok, dan X."
+                    "Gambar PNG siap diunduh atau dibagikan langsung."
                 );
             } catch (_) {
                 setShareStatus("Gagal merender gambar PNG. Coba ulangi.");
@@ -1541,16 +1450,9 @@
 
     if (nativeShareBtn) {
         nativeShareBtn.addEventListener("click", function () {
-            shareImageFile("native");
+            shareImageFile();
         });
     }
-
-    document.querySelectorAll(".social-btn[data-social]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-            const platform = btn.getAttribute("data-social") || "";
-            shareImageFile(platform);
-        });
-    });
 
     const customRatioRow = document.getElementById("export-custom-ratio-row");
     const customRatioWInput = document.getElementById("custom-ratio-w");
